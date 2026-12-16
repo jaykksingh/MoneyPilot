@@ -9,6 +9,7 @@ export default tseslint.config(
   {
     ignores: [
       "**/node_modules/**",
+      "third_party/**",
       "**/dist/**",
       "**/.next/**",
       "**/.turbo/**",

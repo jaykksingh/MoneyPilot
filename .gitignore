@@ -9,6 +9,9 @@ playwright-report/
 *.log
 .DS_Store
 
+# Offline install bundle (Node, pnpm and the package store); never committed
+/third_party/
+
 # Local env files (keep .env.example)
 .env
 .env.*
