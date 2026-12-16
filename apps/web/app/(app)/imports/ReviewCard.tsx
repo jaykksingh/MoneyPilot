@@ -187,17 +187,9 @@ export function ReviewCard() {
             key={item.id}
             title={titleOf(item)}
             tag={reviewTag(item)}
-            sender={
-              item.source === "csv"
-                ? "Bank CSV"
-                : (item.fields.providerName ?? item.message?.fromDomain ?? "Unknown sender")
-            }
-            subject={
-              item.source === "csv"
-                ? "A repeating charge found in your file"
-                : (item.message?.subject ?? "No subject")
-            }
-            receivedOn={parseLocal(item.message?.receivedAt ?? item.createdAt, zone)}
+            sender="Bank CSV"
+            subject="A repeating charge found in your file"
+            receivedOn={parseLocal(item.createdAt, zone)}
             today={{ year }}
             fields={reviewFields(item.fields)}
             effect={effectText(item)}

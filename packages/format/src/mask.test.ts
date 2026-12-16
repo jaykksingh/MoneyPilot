@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { maskEmail, maskLast4 } from "./mask";
 
@@ -35,12 +34,8 @@ describe("maskEmail", () => {
     expect(maskEmail("x@x.com")).toBe(`${BULLETS}@x.com`);
   });
 
-  it("matches the fixture's masked address for Sam", () => {
-    const fixture = JSON.parse(
-      readFileSync(new URL("../../../design/fixtures/rivera-household.json", import.meta.url), "utf8"),
-    ) as { members: { emailConnection: { maskedAddress: string } | null }[] };
-    const masked = fixture.members[0]?.emailConnection?.maskedAddress;
-    expect(maskEmail("sam.rivera@gmail.com")).toBe(masked);
+  it("masks Sam's address the way the design canvas shows it", () => {
+    expect(maskEmail("sam.rivera@gmail.com")).toBe(`sam${BULLETS}@gmail.com`);
   });
 
   it("splits on the last @", () => {

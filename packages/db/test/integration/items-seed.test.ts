@@ -30,7 +30,7 @@ beforeAll(async () => {
   api = createApiDb({ connectionString: inject("databaseUrl") });
   worker = createWorkerDb({ connectionString: inject("workerDatabaseUrl") });
   // The same golden household under its own identity, so this file does not race seed.test.ts (which seeds
-  // the unmodified fixture into the same database) on household, member and forwarding-token uniqueness.
+  // the unmodified fixture into the same database) on household and member uniqueness.
   const raw = (await readFile(FIXTURE_PATH, "utf8"))
     .replaceAll("hh-rivera", "hh-rivera-items")
     .replaceAll("m-sam", "m-sam-items")
@@ -176,7 +176,7 @@ describe("seeded fixture (acceptance)", () => {
     const history = await asCreator((tx) =>
       tx.execute<{ item_id: string; amount_cents: string }>(
         sql`select item_id, amount_cents::text from item_amount_history
-          where household_id = ${seeded.householdId} and source = 'email' order by item_id, occurred_on`,
+          where household_id = ${seeded.householdId} and source = 'csv' order by item_id, occurred_on`,
       ),
     );
     const items: ItemInput[] = rows.rows.map((r) => {

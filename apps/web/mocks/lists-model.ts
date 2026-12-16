@@ -61,13 +61,12 @@ const NOTES: Readonly<Record<string, string>> = {
   "b-power": "When the October statement email arrives, the actual amount replaces the estimate.",
   "b-carins":
     "Also listed in Subscriptions & renewals. It lands before Sam’s payday, so it sets the lowest balance this period.",
-  "b-stream": "Price-change email on Sep 28.",
-  "b-card": "Uses the latest statement balance until the November statement email arrives.",
+  "b-stream": "Price change on the Sep 28 statement.",
+  "b-card": "Uses the latest statement balance until the November statement arrives.",
   "b-music2": "Sam marked this as possibly unused. Review it together in Tasks.",
 };
 
 function sourceOf(sources: readonly string[] | undefined): Item["source"] {
-  if (sources?.includes("email")) return "email";
   if (sources?.includes("csv")) return "csv";
   if (sources?.includes("bank")) return "bank";
   return "manual";
@@ -257,8 +256,8 @@ const TASK_META: Readonly<Record<string, TaskMeta>> = {
     auto: true,
   },
   t3: { linkedItemId: "b-carins", linkedItemName: "Car insurance", source: "user", createdBy: SAM_ID },
-  t4: { linkedItemId: "r-health", linkedItemName: "Health insurance", source: "email", createdBy: null },
-  t5: { linkedItemId: "r-av", linkedItemName: "Antivirus", source: "email", createdBy: null },
+  t4: { linkedItemId: "r-health", linkedItemName: "Health insurance", source: "renewal", createdBy: null },
+  t5: { linkedItemId: "r-av", linkedItemName: "Antivirus", source: "renewal", createdBy: null },
   t6: { linkedItemId: "r-renters", linkedItemName: "Renters insurance", source: "renewal", createdBy: null },
   t7: { linkedItemId: "r-reg", linkedItemName: "Car registration", source: "renewal", createdBy: null },
   d1: { linkedItemId: null, linkedItemName: null, source: "user", createdBy: SAM_ID },

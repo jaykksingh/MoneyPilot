@@ -25,7 +25,6 @@
     "@mp/crypto": "workspace:*",
     "@mp/db": "workspace:*",
     "@mp/detection": "workspace:*",
-    "@mp/email": "workspace:*",
     "@mp/engine": "workspace:*",
     "@mp/format": "workspace:*",
     "@mp/notify": "workspace:*",

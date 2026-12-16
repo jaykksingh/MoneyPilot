@@ -1,12 +1,12 @@
-# MoneyPilot AI: Design Specification v1.1 (MVP)
+# MoneyPilot: Design Specification v1.1 (MVP)
 
 Palette: **Harbor** (navy brand, teal and plum partners, green income, amber for decisions). It replaced Pine in v1.1. Only token values changed; component and screen specs did not.
 
-This is the implementation contract for the web app (Next.js) and the mobile app (React Native). If you build every screen from this spec and the tokens, the result should match the proposed design pixel for pixel. That applies whether a person or a coding agent is building it.
+This is the implementation contract for the web app (Next.js) and the mobile app (React Native). If you build every screen from this spec and the tokens, the result should match the proposed design pixel for pixel.
 
 | Source | What it holds |
 |---|---|
-| [Design canvas](https://claude.ai/artifact/DCvQYH42FUdWu6dwf2iiZ7) | Clickable mockups of every screen, plus the visual spec board (“Design specification v1.0”). It is private until shared. |
+| Design canvas (kept outside the repo) | Clickable mockups of every screen, plus the visual spec board (“Design specification v1.0”). |
 | `design/tokens.json` | Every color, font, size, space, radius, shadow and motion value (W3C design-token format). |
 | `design/tokens.css` | The same tokens as CSS custom properties (`--mp-*`) for the web app. |
 | `design/fixtures/rivera-household.json` | The golden sample household from the mockups, with the numbers each screen must show. |
@@ -20,8 +20,8 @@ This is the implementation contract for the web app (Next.js) and the mobile app
 
 1. **No raw values.** Every color, font size, space, radius and shadow comes from a token. Lint for hex literals outside `design/`.
 2. **Never move money.** There are no “Pay”, “Transfer” or “Send money” actions. Use “Mark as paid” and “Ask [partner] to approve”.
-3. **Rules calculate, AI explains.** Every number on screen comes from deterministic code (§6). AI text only describes those results, and it always appears with its sources and a “See the math” or “How was this calculated?” link.
-4. **Amber means “needs a decision” or “something went wrong”**, plus the sidebar count badges for Tasks and Email & imports (drawn amber on the canvas), and nothing else. Errors (the error banner, invalid inputs) use the `attention.*` tokens, as the canvas draws them. Never use them for branding or decoration.
+3. **Rules calculate.** Every number on screen comes from deterministic code (§6). Text next to a number only describes that result, and it comes with a “See the math” or “How was this calculated?” link.
+4. **Amber means “needs a decision” or “something went wrong”**, plus the sidebar count badges for Tasks and Imports (drawn amber on the canvas), and nothing else. Errors (the error banner, invalid inputs) use the `attention.*` tokens, as the canvas draws them. Never use them for branding or decoration.
 5. **Each partner keeps one color everywhere.** The household creator is `partnerA` (teal) and the invited partner is `partnerB` (plum). Items owned by both use `both.mark` (brand navy). Colors come from the member’s role, never from their name.
 6. **Status is never shown by color alone.** Chips always carry text, owners show an initial, and the lowest bar has a label.
 7. **Light theme only in MVP.** Use semantic token names so a dark theme can be added later without touching components.
@@ -62,7 +62,7 @@ The exact values are in `design/tokens.json`. This section covers how to use the
 - Use [Lucide](https://lucide.dev) (`lucide-react`, `lucide-react-native`) with stroke width **1.8**, round caps and joins, `currentColor`.
 - Web icon-only buttons draw their glyph at 18 in `text.secondary`, as on the canvas.
 - Sizes: 16 inline in buttons, 18 for sidebar nav, 20 for header buttons and mobile list icons, 22 for the tab bar.
-- Mapping: Overview `layout-grid` · Calendar `calendar` · Bills & recurring `repeat` · Subscriptions & renewals `shield-check` · Goals `target` · Tasks `square-check` · Ask `message-circle` · Email & imports `mail` · Import `upload` · Privacy `lock` · Notifications `bell` · Add `plus` · Search `search` · Attention `triangle-alert` · Info `info` · Back/forward `chevron-left`/`chevron-right` · Household `house` · Edit `pencil` · Send `arrow-up` · Confirmed `check`.
+- Mapping: Overview `layout-grid` · Calendar `calendar` · Bills & recurring `repeat` · Subscriptions & renewals `shield-check` · Goals `target` · Tasks `square-check` · Imports `upload` · Privacy `lock` · Notifications `bell` · Add `plus` · Search `search` · Attention `triangle-alert` · Info `info` · Back/forward `chevron-left`/`chevron-right` · Household `house` · Edit `pencil` · Send `arrow-up` · Confirmed `check`.
 - The logo mark is a compass needle in a circle on a 36 px `brand.default` square (radius md). Use the SVG from the canvas until a final logo exists.
 - No emoji anywhere in the UI.
 
@@ -106,7 +106,7 @@ The app should feel alive: every action the user takes answers with motion. This
 ### 3.2 Mobile
 - Reference frame: 390 × 844. Side gutter 16, and sections spaced 14–16 apart.
 - Respect safe areas, and don’t draw a status bar. The content area scrolls, while the tab bar or bottom action bar stays fixed.
-- **Tab bar:** 5 equal tabs in this order: **Today, Calendar, Ask, Renewals, Household**. Icon 22, label 11, minimum height 48. Bottom padding is `max(22, safeArea.bottom)`. The active tab uses `brand.default` and weight 600, and the bar has a top border.
+- **Tab bar:** 4 equal tabs in this order: **Today, Calendar, Renewals, Household**. Icon 22, label 11, minimum height 48. Bottom padding is `max(22, safeArea.bottom)`. The active tab uses `brand.default` and weight 600, and the bar has a top border.
 - **Bottom action bar** (detail and setup screens): padding 12/16, bottom padding `max(26, safeArea.bottom)`, top border, a full-width primary button (height 50, radius xl), and an optional 12 px caption under it.
 
 ---
@@ -144,8 +144,7 @@ Minimum touch target is 44 × 44. A 36 px control gets an invisible hit area. Th
 | **Table** | Header per §2.2. Cell padding 12×10 (10 on dense tables). `border.divider` between rows. Two-line cells: 600 title plus 12 px muted meta. Amounts are right-aligned 600. Selected row: `brand.tint`. Footer total uses `amount` Manrope 800 16. |
 | **List row (mobile)** | Minimum height 56, `border.divider` between rows. Date block 40 wide (11 px muted weekday over 700 day). Title 600 with 12 px meta. Amount right-aligned, 600, tabular. The whole row is the link. |
 | **Math breakdown** | `bg.subtle`, radius lg, padding 12, 13 px tabular. An “THE MATH” overline, then label/value rows. The total row is 600 with a `border.default` top rule. A gap row is 700 `attention.text`. |
-| **AI answer block** | The user’s question is a right-aligned bubble (`brand.default`, white, radius 18 18 4 18). The answer is a standard card: lead sentence 16/600, math breakdown, options as radio cards, a result banner (`brand.soft` with a check icon), and actions. The footer caption (12 px muted) names the sources and says “AI wrote this summary.” |
-| **Review queue item** | Inner card radius xl, padding 16. Header: 36 px mail icon tile, `title`, a tag chip (`info` “Updates existing”, `ok` “New renewal”, `attention` “Needs a decision”), and a 12 px meta line (sender · “subject” · date). Then an extracted-fields grid (`bg.subtle`, `repeat(auto-fit, minmax(150px,1fr))`, 11 px uppercase key over a 600 value), a `small` effect sentence, and actions Confirm (primary) · Edit (secondary) · Ignore (text). After an action, the item disappears and a `role="status"` banner says what changed. |
+| **Review queue item** | Inner card radius xl, padding 16. Header: 36 px upload icon tile, `title`, a tag chip (`info` “Updates existing”, `ok` “New renewal”, `attention` “Needs a decision”), and a 12 px meta line (statement file · date range). Then a found-fields grid (`bg.subtle`, `repeat(auto-fit, minmax(150px,1fr))`, 11 px uppercase key over a 600 value), a `small` effect sentence, and actions Confirm (primary) · Edit (secondary) · Ignore (text). After an action, the item disappears and a `role="status"` banner says what changed. |
 | **Runway chart** | See §4.1. |
 | **Calendar cell** | See §4.2. |
 | **Empty / loading / error** | See §5.3. |
@@ -172,7 +171,7 @@ Minimum touch target is 44 × 44. A 36 px control gets an invisible hit area. Th
 
 ## 5. Screens
 
-The routes below are suggestions. Each screen lists its regions in order, the data it uses, its interactions, and its golden values from the fixture. Every MVP screen is drawn, including the shortfall state. Still to draw: Notifications (web and mobile), web Ask MoneyPilot (P1; reuse the mobile Ask pattern in a side panel) and mobile settings (reuse the Members & privacy rows). Build those from these components and review them against the canvas before shipping.
+The routes below are suggestions. Each screen lists its regions in order, the data it uses, its interactions, and its golden values from the fixture. Every MVP screen is drawn, including the shortfall state. Still to draw: Notifications (web and mobile), and mobile settings (reuse the Members & privacy rows). Build those from these components and review them against the canvas before shipping.
 
 ### 5.1 Web
 
@@ -180,7 +179,7 @@ The routes below are suggestions. Each screen lists its regions in order, the da
 1. Header: overline with today’s date (“Tuesday, October 27”). Title “{N} days to payday. Here’s the plan.” Subtitle naming the household and payday. Actions: search input (180 px), notifications icon button, “Import CSV” (secondary), “Add bill or income” (primary).
 2. KPI row: hero “Safe to spend until {weekday, Mon D}” spanning 2 columns, with the per-day caption, the amount, and the breakdown “Lowest projected balance $X on {date} − Cushion $Y = $Z” plus a “See the math” link. Then a “Bills before payday” tile (total, count, owner split bar and amounts), and an “Income expected” tile (next income, then the following paycheck and goal transfer).
 3. Main column: the “Cash runway to payday” chart card (§4.1). Then the “Due before payday” table card with Both/Sam/Jordan segmented filter. Columns: Due (date + weekday), Bill (name + frequency), Owner (avatar + name), Status chip, Amount. A total row underneath. Filtering recalculates the total.
-4. Side column: a “Decide this week” card (count chip, up to 3 suggestion cards, the first one is the attention variant, and a footer stating that rules calculate and AI explains), “Goals & planned expenses” (progress bars), and “Household tasks” (checkbox rows with owner avatar).
+4. Side column: a “Decide this week” card (count chip, up to 3 suggestion cards, the first one is the attention variant, and a footer stating that rules calculate every number), “Goals & planned expenses” (progress bars), and “Household tasks” (checkbox rows with owner avatar).
 5. Footer caption: “Sample data · Updated from CSV import {date} · All amounts in USD”. In production, show the data-source freshness here.
 - **Golden values:** safe to spend $1,007 · ≈ $100 a day · lowest $1,507 on Nov 5 · bills $4,792.99, 8 bills (Sam $1,793.99, Jordan $2,999.00) · income $2,900.00 on Fri, Oct 30 · Tahoe $250 behind · runway values per fixture.
 
@@ -192,16 +191,16 @@ The routes below are suggestions. Each screen lists its regions in order, the da
 - **Golden values:** income $9,200.00 · bills (16) −$5,590.94 · goals + planned −$800.00 · left $2,809.06.
 
 **Subscriptions & renewals: `/renewals`** (FR-14)
-1. Header: overline “Everything that renews”, title, subtitle. Actions: “Scan email now” (secondary) and “Add renewal” (primary).
+1. Header: overline “Everything that renews”, title, subtitle. Actions: “Import a statement” (secondary) and “Add renewal” (primary).
 2. KPI row of 4 tiles: Yearly cost (hero style, not spanning), “Big renewals, next 90 days”, “Price increases” (`attention.text` value), and “Could save” (`brand.default` value, the sum of items the household marked as possibly unused).
 3. Renewal radar card: a 90-day track (4 px, `bg.track`) with dots placed by day offset (attention dots for decisions and price-ups, `chart.balance` dots otherwise) and labels for Today, month starts and the end date. Under it, an auto-fit grid (minimum 190) of cards for yearly and 6-month items in the window. Items that need a decision use the attention card.
-4. Body: a table card (2fr) with category filter pills (All, Insurance, Subscriptions, Memberships, Vehicle & home, each with a count). Columns: Name (button + provider), Cost (+ frequency), Next renewal (date + relative), Owner avatar, Found in (Email / Bank CSV / Email + CSV / Added by hand), Status chip. Rows are sorted by the next action date. The detail aside (1fr) shows the selected item: category overline, `heading-3` name, provider, `amount-l` cost with frequency, then a definition list (Next renewal, Act by, Owner, Auto-renews, Cost per year, Found in), a note box (`bg.subtle`), “Mark as reviewed” and “Edit reminders” buttons, and a “See what we read from email” link.
+4. Body: a table card (2fr) with category filter pills (All, Insurance, Subscriptions, Memberships, Vehicle & home, each with a count). Columns: Name (button + provider), Cost (+ frequency), Next renewal (date + relative), Owner avatar, Found in (Bank CSV / Added by hand), Status chip. Rows are sorted by the next action date. The detail aside (1fr) shows the selected item: category overline, `heading-3` name, provider, `amount-l` cost with frequency, then a definition list (Next renewal, Act by, Owner, Auto-renews, Cost per year, Found in), a note box (`bg.subtle`), “Mark as reviewed” and “Edit reminders” buttons, and a “See the statement rows” link.
 - **Golden values:** $6,787.27 · 16 items · about $566 a month · $1,040.99 · 4 payments + 1 plan decision · +$55 / yr · $181.87 / yr.
 
-**Email & imports: `/imports`** (FR-07, FR-13)
-1. Header: title “Let your inbox fill in the bills” and subtitle. The automation stat tile shows `amount-l` “92%” in `brand.default` with caption “found automatically this month · 23 from email & CSV · 2 typed by hand”.
-2. Main column: the “Review what we found” card (count chip, status banner, empty state, review queue items) and the “Applied automatically” card (rows with an Undo text button).
-3. Side column: “Connected sources” (one block per member’s email connection with status chip, scan stats, and Pause/Disconnect. If a partner isn’t connected, show “Only {name} can connect it” and a “Remind {name} to connect” button. Then the forwarding address in a code box with Copy, then Bank CSV with “Upload new”). Below that, the “What MoneyPilot reads” card (hero colors, 5 bullets, “Manage watched senders (N)”).
+**Imports: `/imports`** (FR-07)
+1. Header: title “Bring in your bank statements” and subtitle. The stat tile shows `amount-l` “92%” in `brand.default` with caption “found from statements this month · 23 from CSV · 2 typed by hand”.
+2. Main column: the “Review what we found” card (count chip, status banner, empty state, review queue items) and the “Confirmed changes” card (rows with an Undo text button). Nothing is applied until a person confirms it.
+3. Side column: “Sources” (Bank CSV with “Upload new”, and the previous files with their date range and row count). Below that, the “What MoneyPilot reads” card (hero colors, bullets: statement rows only, last 4 digits only, nothing is sent anywhere, files are deleted after processing).
 - The nav badge shows the number of items still in the queue.
 - **Golden values:** 4 to review. Confirming the electricity item shows “Electricity set to $151.37. Safe to spend is now $997.” (Rule 4: $997.64 rounds down.)
 
@@ -215,34 +214,34 @@ The routes below are suggestions. Each screen lists its regions in order, the da
 1. Header with a “New goal” primary button.
 2. KPI row: Saving each month (hero style; the sum of monthly deposits, updated live), Saved so far, and Effect on safe to spend ($0, because transfers are scheduled on payday, after the window).
 3. Main column: goal cards as a radiogroup (auto-fit, minimum 230, radio-card selected style). Each card has a kind overline and percent, a `heading-2` name, a progress bar, an amounts line, and a status chip (ok or attention). Below: a “Planned expenses ahead” table (Date, Expense with owner meta, Status chip, Amount).
-4. Aside: the selected goal with a **stepper** for the monthly deposit (§4), a “Use $X a month to stay on track” button (`brand.soft`) when the goal is behind, the math breakdown, “Ask Jordan to approve”, and “Ask MoneyPilot”. Changes apply only after both partners approve.
+4. Aside: the selected goal with a **stepper** for the monthly deposit (§4), a “Use $X a month to stay on track” button (`brand.soft`) when the goal is behind, the math breakdown, and “Ask Jordan to approve”. Changes apply only after both partners approve.
 - **Golden values:** $550 · $7,970 · $0 · Emergency fund 64% “Reached in Oct 2027” · Tahoe 48% “$250 behind” (suggests $313) · Holiday gifts 53% “$380 to set aside” (suggests $190).
 
 **Household tasks: `/tasks`** (FR-05)
 1. Header with the owner segmented control (on `bg.track`).
 2. Add-task form card: title input, owner select (Sam, Jordan, Both), due date, and an “Add task” primary button. The form wraps on narrow widths.
-3. Group cards: “Due this week”, “Later”, “Done”. Each row has a 20 px checkbox whose label is the title, then a meta line: the due date (attention chip when due within 7 days), the linked item as a 600 link, and the source (“Added by Sam”, “Suggested by MoneyPilot”, “From email”, “Renewal reminder”). The owner avatar sits on the right (S+J for Both). Done rows are struck through. An empty group shows the dashed empty state.
+3. Group cards: “Due this week”, “Later”, “Done”. Each row has a 20 px checkbox whose label is the title, then a meta line: the due date (attention chip when due within 7 days), the linked item as a 600 link, and the source (“Added by Sam”, “Suggested by MoneyPilot”, “Renewal reminder”). The owner avatar sits on the right (S+J for Both). Done rows are struck through. An empty group shows the dashed empty state.
 4. Aside: open tasks per owner, and “Where tasks come from”.
 - **Golden values:** 3 due this week, 4 later, 3 done. The nav badge shows 3.
 
 **Members & privacy: `/settings/household`** (FR-01, privacy NFRs)
 1. Household card: name, primary income select (“sets your payday”), cushion, and plan (Family Plus · $7.99/mo · Billing link).
-2. Members card: 40 px avatar, name, a meta line (role, connections, 2-step status) and a “Full access” ok chip. When 2-step verification is off, show an info chip and a “Remind {name}” button that turns into “Reminder sent” (ok style).
-3. Connected data card: one row per source (each email connection, the forwarding address, CSV imports, and bank connection “Not available yet”) with a status chip and an action.
-4. “What {partner} can see from your data”: switch rows. Footer: the partner never sees the inbox.
+2. Members card: 40 px avatar, name, a meta line (role, 2-step status) and a “Full access” ok chip. When 2-step verification is off, show an info chip and a “Remind {name}” button that turns into “Reminder sent” (ok style).
+3. Connected data card: two rows, Bank CSV imports and Bank connection (“Not available yet”), each with a status chip and an action.
+4. “What {partner} can see from your data”: switch rows. Footer: the partner never sees the statement files.
 5. “Your data”: Export data (secondary), Leave… (secondary), Delete household… (destructive, §4).
 6. Aside: “Our promises” (hero colors, 5 bullets) and an Activity log (latest 5 entries: action at 13/600, then actor · timestamp at 12 px muted, plus “Download full log”).
 
 **Safe-to-spend states** (canvas board “Web · Safe-to-spend states”): the on-track and shortfall heroes side by side, the runway with negative bars, and the “Ways to cover the gap” card. See §5.3.
 
 #### 5.1.1 Landing: `/` · owner-approved 2026-11-21
-Proposal canvas: [MoneyPilot · Landing & sign-in](https://claude.ai/artifact/1KwyRrw6SrR9dNAxARZzSR), board “Web · Landing page”. Public; signed-in visitors see “Open MoneyPilot” (primary, to `/overview`) in place of the sign-in actions. Motion per §2.5.1. Content width 1200, side gutter 16 (40 from 800 px); sections are padded 96 (72 under 800 px) and the heading block sits 56 above its content.
+Proposal canvas: “MoneyPilot · Landing & sign-in” in the design canvas (kept outside the repo), board “Web · Landing page”. Public; signed-in visitors see “Open MoneyPilot” (primary, to `/overview`) in place of the sign-in actions. Motion per §2.5.1. Content width 1200, side gutter 16 (40 from 800 px); sections are padded 96 (72 under 800 px) and the heading block sits 56 above its content.
 1. **Header:** logo mark (needle settles on load) and wordmark → links How it works · Privacy · Pricing (hidden under 800 px) → “Sign in” (text) and “Create account” (primary).
-2. **Hero:** `brand.tint` background with a 1 px `border.default` bottom rule, three large blurred color fields (`partnerA.soft`, `partnerB.soft`, `brand.soft`) that wander slowly, and a drifting `border.strong` dot grid on top. Left: eyebrow pill “For couples and families” (teal and plum dots, `brand.soft`) → `display-2xl` headline “See what’s coming before {payday. | rent. | daycare. | renewals.}” (the last word rotates in `brand.default`; screen readers read “payday.”; `heading-xl` under 800 px) → `lead` paragraph → “Create your household” (large primary, arrow nudges on hover) and “See how it works” (large secondary) → trust row: Never moves money · Read-only email · Two-step sign-in (16 px brand icons, `small` muted). Right: the product preview, a picture of the Overview (hidden from assistive tech, with a visually hidden sentence): household row, hero card (label, count-up amount in `display-xl`, per-day caption, 11-bar mini runway in the on-strong chart colors with the lowest bar pulsing, stats row), and an attention card. Three activity chips float around it (`shadow.overlay`): “Found in Sam’s email”, “Jordan marked Internet as paid”, and a “Price up $3” chip (hidden under 600 px).
+2. **Hero:** `brand.tint` background with a 1 px `border.default` bottom rule, three large blurred color fields (`partnerA.soft`, `partnerB.soft`, `brand.soft`) that wander slowly, and a drifting `border.strong` dot grid on top. Left: eyebrow pill “For couples and families” (teal and plum dots, `brand.soft`) → `display-2xl` headline “See what’s coming before {payday. | rent. | daycare. | renewals.}” (the last word rotates in `brand.default`; screen readers read “payday.”; `heading-xl` under 800 px) → `lead` paragraph → “Create your household” (large primary, arrow nudges on hover) and “See how it works” (large secondary) → trust row: Never moves money · Statements only · Two-step sign-in (16 px brand icons, `small` muted). Right: the product preview, a picture of the Overview (hidden from assistive tech, with a visually hidden sentence): household row, hero card (label, count-up amount in `display-xl`, per-day caption, 11-bar mini runway in the on-strong chart colors with the lowest bar pulsing, stats row), and an attention card. Three activity chips float around it (`shadow.overlay`): “Found in Sam’s email”, “Jordan marked Internet as paid”, and a “Price up $3” chip (hidden under 600 px).
 3. **Ticker:** overline “Every bill, subscription and renewal, found for you”, then a scrolling row of pills (bill and renewal types, each with an owner dot) that pauses on hover; edges fade.
 4. **Three answers** (`bg.canvas`): See what’s coming (mini calendar, owner dots popping in, payday tinted), Know what’s safe to spend (runway line drawing over the dashed cushion, lowest point pulsing with a “Lowest · $1,507” tooltip), Share the load (Sam and Jordan totals with the owner split bar filling).
 5. **How it works** (`#how`): a dashed rail with a travelling dot (hidden under 800 px), then 3 numbered cards: Create your household · Bring in your bills · Decide together, each with a small looping illustration.
-6. **Privacy** (`#privacy`, `brand.strong`): “It looks. It never touches.” and 4 bordered items (Never moves money · Read-only email · Last 4 digits only · Rules calculate, AI explains). A large outlined compass turns slowly behind.
+6. **Privacy** (`#privacy`, `brand.strong`): “It looks. It never touches.” and 4 bordered items (Never moves money · Statements only · Last 4 digits only · Rules calculate every number). A large outlined compass turns slowly behind.
 7. **Pricing** (`#pricing`): Monthly / Yearly segmented control, then Free ($0) and Family Plus ($7.99 per month, or $59.99 a year, about $5 a month) cards; Family Plus has a 2 px `brand.default` border on `brand.tint`. Prices come from BACKEND_PLAN §7.10. Partner sharing is not listed on either plan until that decision is made.
 8. **Closing card** (`brand.strong` on `bg.canvas`): 72 px logo mark with a swaying needle, “Get to payday, together.”, “Create your household” (large, white) and “Sign in”.
 9. **Footer:** small logo, “© 2026 MoneyPilot. A planning tool. It never moves money.”, links Privacy · Sign in · Create account.
@@ -254,23 +253,23 @@ Proposal canvas boards “Web · Sign in” and “Web · Create account”. A s
 - **Sign in:** “Welcome back” · “Sign in to see what’s coming before payday.” → “Continue with Google” (secondary, when enabled) → “or use your email” divider → Email → Password (Show/Hide toggle inside the field; “Forgot your password?” on the label row) → “Sign in” (primary, full width) → caption with a lock: “Read-only planning. MoneyPilot never moves money.” → “New to MoneyPilot? Create an account”. Authenticator step: 56 px phone icon tile, “Check your authenticator app”, a large centered code field (`amount-l`), “Verify”. Forgot and reset keep their existing steps.
 - **Create account:** a 3-step progress bar (Your account · Confirm email · Your household; the current step has `aria-current="step"`) → “Create your account” · “You can invite your partner after this.” → “Sign up with Google” → First name (hint: your partner sees it) → Email → Password with a 4-segment meter (Too short · Okay · Good · Strong; guidance only, the API enforces 8 to 72 characters) and an “8 or more characters” rule that gains a check. Confirm step: bouncing mail icon, “We sent a 6-digit code to {email}.”, large code field, “Confirm email”, then “Change email” and “Resend code” (after a 30 s countdown, “Resend in 0:30”).
 - **Brand panel, sign in:** “Your plan picked up where you left off.” and a white sample-plan card (count-up safe to spend in `amount-xl`, mini runway in chart colors, three bill rows sliding in), with chips “16 renewals found automatically” and “3 tasks due this week”. Footer: “Sample household shown. Your own numbers appear after you sign in.”
-- **Brand panel, create account:** “One plan for both of you, in three steps.”, a vertical timeline (Create your account · Bring in your bills · Invite your partner) whose line fills and dots light in turn, and an invitation chip. Footer: “MoneyPilot never moves money and never stores email bodies.”
+- **Brand panel, create account:** “One plan for both of you, in three steps.”, a vertical timeline (Create your account · Bring in your bills · Invite your partner) whose line fills and dots light in turn, and an invitation chip. Footer: “MoneyPilot never moves money and keeps only the last 4 digits of an account.”
 
 ### 5.2 Mobile
 
-**Today** (tab 1): header (stacked avatars, “Good morning, {name}”, household name, notifications icon button) → `heading-1m` “{N} days to payday” → hero (label, `display-l` amount, per-day caption, mini runway, “Lowest: $X on {date}, minus your $Y cushion” and a “The math” link) → attention card link (the top decision) → “Before payday” card (count and total in the header, the next 4 rows, then “See all {N} bills before payday”) → Goals link card (36 px icon tile, title, a summary line such as “$550 on Nov 6 · Lake Tahoe is $250 behind”, chevron; opens Goals) → Ask prompt pill (height 52, radius full) → tab bar.
+**Today** (tab 1): header (stacked avatars, “Good morning, {name}”, household name, notifications icon button) → `heading-1m` “{N} days to payday” → hero (label, `display-l` amount, per-day caption, mini runway, “Lowest: $X on {date}, minus your $Y cushion” and a “The math” link) → attention card link (the top decision) → “Before payday” card (count and total in the header, the next 4 rows, then “See all {N} bills before payday”) → Goals link card (36 px icon tile, title, a summary line such as “$550 on Nov 6 · Lake Tahoe is $250 behind”, chevron; opens Goals) → tab bar.
 
 **Bill detail:** top bar (back link to the previous screen and an “Edit” text button) → frequency tag (info.soft, 11/700 uppercase, radius xs) → `heading-1m` name → `amount-xl` amount with “Due {weekday, Mon D} · in N days” → a “Marked paid by {name}” ok chip when paid → “Why it’s flagged” attention card with a scenario comparison box (only when a flag exists) → “Who pays” segmented control (Sam / Jordan / Split, with an explanatory caption; Split = 50/50, both get reminders) → Reminders card (switch rows: 3 days before, on the due date, also remind the partner, plus a delivery caption) → Activity card → bottom bar with “Mark as paid” (primary; toggles to the secondary “Undo ‘paid’”) and the caption “MoneyPilot doesn’t make payments…”.
 
-**Ask:** top bar (back, title “Ask MoneyPilot”, subtitle “Explains your plan. Never moves money.”) → conversation using the AI answer block (§4) → suggestion pills (height 40, border.strong, radius full) → composer (input height 46 radius full on `bg.subtle`, 46 px circular send button `brand.default`). Choosing an option updates the result banner. “Ask {partner} to approve” sends the plan change to the partner. It is not applied until they approve.
+**Ask:** removed. There is no chat screen.
 
-**Household setup** (Journey 1, step 3 of 4): “Step 3 of 4” and “Skip for now” → a 4-segment progress bar (height 4, gap 4) → `heading-1m` title and subtitle → a completed-steps card (check circles) → a method radiogroup: **Connect your email** (default, “Recommended” chip), **Import a bank CSV**, **Enter manually**, and a disabled dashed “Connect a bank · Coming later” tile → the panel for the chosen method (email: “Continue with Google” and “Continue with Microsoft” secondary buttons at height 48, the forwarding address, and 3 privacy bullets; CSV: detected items as checkbox rows with “Review N more”; manual: name, amount and repeats fields) → privacy caption → bottom bar CTA (“Connect and scan my inbox” / “Confirm N items and build my month” / “Continue to your overview”).
+**Household setup** (Journey 1, step 3 of 4): “Step 3 of 4” and “Skip for now” → a 4-segment progress bar (height 4, gap 4) → `heading-1m` title and subtitle → a completed-steps card (check circles) → a method radiogroup: **Import a bank CSV** (default, “Recommended” chip), **Enter manually**, and a disabled dashed “Connect a bank · Coming later” tile → the panel for the chosen method (CSV: an upload box, detected items as checkbox rows with “Review N more”, and 3 privacy bullets; manual: name, amount and repeats fields) → privacy caption → bottom bar CTA (“Upload and read my statement” / “Confirm N items and build my month” / “Continue to your overview”).
 
 **Renewals** (tab 4): `heading-1m` title and add icon button → hero (“Everything that renews, per year”, `amount-xl` total, 3-column counts) → segmented control (Coming up / Insurance / Subscriptions) → grouped list cards (group label 12/700 uppercase: month name, or “Insurance · 5 policies”, or “Monthly · $X total”). Each row is a 36 px category tile (2-letter abbreviation, category color), name, sub-line, optional attention chip, and right-aligned cost plus frequency → automation caption.
 
 **Calendar** (tab 2): month header (44 px prev/next circles, Manrope 800 22 title) → owner segmented control (3 equal segments) → month card. In the card: a weekday-initial row, then cells that are 50 px tall buttons with the day number in a 30 px circle (filled `brand.default` when selected) and up to 3 owner dots (6 px) below it. Payday cells use `brand.tint`. A legend row ends the card. → Selected-day list (group label; rows with a 10 px owner dot, name, owner, signed amount and kind chip; flagged rows link to bill detail) → 3 summary tiles (Income, Bills · 16, Left over).
 
-**Goals** (opened from Today’s Goals card): back link to Today and a “New goal” icon button → `heading-1m` title → hero (“Saving each month” in `amount-xl`, next transfer reminder) → goal cards (title, percent, progress, amounts and monthly deposit, status chip, and an action link when behind; “Ways to catch up” opens Ask) → planned expenses list (date blocks) → caption saying transfers are reminders.
+**Goals** (opened from Today’s Goals card): back link to Today and a “New goal” icon button → `heading-1m` title → hero (“Saving each month” in `amount-xl`, next transfer reminder) → goal cards (title, percent, progress, amounts and monthly deposit, status chip, and an action link when behind; “Ways to catch up” opens the goal options) → planned expenses list (date blocks) → caption saying transfers are reminders.
 
 **Today, shortfall state:** the same layout as Today, with these changes:
 - The hero becomes the shortfall variant (§4). Its mini runway hangs negative bars (`attention.markOnStrong`) below a `brand.onStrongMuted` zero line.
@@ -296,20 +295,20 @@ Proposal canvas boards “Web · Sign in” and “Web · Create account”. A s
 
 ## 6. Calculation & behavior rules
 
-All of these run in tested, deterministic code. AI never produces these numbers. Use integer cents throughout.
+All of these run in tested, deterministic code. Use integer cents throughout.
 
 1. **Planning window:** today through the next date of the household’s *primary income* (Settings; defaults to the largest regular paycheck), inclusive. In the fixture that is Oct 27 → Nov 6, “10 days to payday”. The payday is the next one strictly after today: on payday itself, the window runs to the following payday, so safe to spend never spikes on payday. A bill scheduled for the 29th–31st falls on the last day of shorter months. Entered balances are end-of-day balances, so a payment marked paid that same day is already included.
 2. **Projected balance (runway):** start from the latest known balance (manual entry or the most recent CSV or bank balance). For each day, apply scheduled income, bills and planned expenses dated that day, giving one end-of-day value per day. Goal transfers scheduled on the window’s final payday belong to the next window.
 3. **Lowest point:** the minimum end-of-day balance in the window, excluding the final payday.
 4. **Safe to spend** = lowest point − cushion (default $500, editable). Display it floored to whole dollars. If it is below 0, use the shortfall state and show the shortfall rounded **up** to whole dollars (−$792.99 → “$793 short”).
 5. **Per day** = safe to spend ÷ days to payday, rounded down to the nearest $5, shown as “≈ $X a day”.
-6. **Estimates:** a variable bill uses the mean of its last 3 amounts. Its range is ±(max − min) ÷ 2 rounded up to the nearest $10. It is styled as an estimate until the actual amount arrives (from email, CSV or typed in), and then it is replaced. Credit cards use the last statement balance.
+6. **Estimates:** a variable bill uses the mean of its last 3 amounts. Its range is ±(max − min) ÷ 2 rounded up to the nearest $10. It is styled as an estimate until the actual amount arrives (from a CSV statement or typed in), and then it is replaced. Credit cards use the last statement balance.
 7. **Paid occurrences:** if the balance source is older than the paid date, the bill still counts in the projection. Once the balance source is newer than the paid date, it no longer counts.
 8. **Flags:**
    - *Not in your usual month*: frequency is every 2 months or less often, and it falls in the window.
    - *Price up*: the new amount exceeds the previous term by at least $1 and at least 2%. It shows until reviewed or for 60 days.
    - *Possible duplicate*: two or more active subscriptions in the same sub-category.
-   - *Decide by*: an email gives a deadline (enrollment, cancel-by). Both kinds raise this flag, dated by the earliest upcoming deadline; the flag says which kind it is, so the copy can read “Decide by Nov 13” or “Cancel by Nov 30?”.
+   - *Decide by*: a person enters a deadline (enrollment, cancel-by). Both kinds raise this flag, dated by the earliest upcoming deadline; the flag says which kind it is, so the copy can read “Decide by Nov 13” or “Cancel by Nov 30?”.
    - *Not automatic*: the renewal doesn’t renew itself (for example, a registration).
 9. **What-if:** “Pay on {date} instead” re-runs rules 2–4 with that one occurrence moved. The UI only shows it when it changes safe to spend, and always adds “Only if your provider allows it.”
 10. **Goal suggestion:** ceil((target − saved) ÷ remaining contributions) to whole dollars, with one contribution per month on the first primary payday. Options to close a gap are: raise the monthly amount, move the date to the first month that closes the gap at the current amount, or lower the target to the projected amount.
@@ -322,11 +321,11 @@ All of these run in tested, deterministic code. AI never produces these numbers.
     - *Reminders* go out 30 and 7 days before plus on the day for items billed every 6 months or less often. Monthly subscriptions only get a reminder when the price changes.
 12. **Reminders:** sent to the owner, or to both when the owner is Split or Both. The dedupe key is (item, occurrence date, offset). Delivery is tracked, and failures appear in Notifications.
 13. **Owner filters:** a partner’s filter includes their own items plus items owned by Both or Split.
-14. **Email capture:**
-    - Only the mailbox owner can connect or disconnect it. Partners see the extracted items, never the emails.
-    - An item is applied automatically only when it matches a confirmed item (same sender and account last 4) with an identical amount, or with an actual amount for an estimated bill. Everything else goes to the review queue.
-    - Automatic changes can be undone for 30 days and are listed under “Applied automatically”.
-    - Store the extracted fields and the message ID, never the email body.
+14. **CSV import review:**
+    - Only bank CSV statements are imported. Findings from a statement go to the review queue.
+    - Nothing is applied until a person confirms it. A finding that matches an existing item shows what would change.
+    - Confirmed changes can be undone for 30 days and are listed under “Confirmed changes”.
+    - Store the found fields and the statement rows behind them, never the file after it is processed.
 15. **Tasks:** “Due this week” means due within 7 days of today, inclusive. The Tasks nav badge counts open tasks in that group. A task can carry an auto-complete condition (for example, the actual bill amount arrives). When that happens it completes itself, and the activity log records what completed it.
 16. **Goal status:**
     - *Reach month* = the month of the n-th deposit, where n = ceil(remaining ÷ monthly deposit). Deposits start on the next primary payday (Nov 6 in the fixture).
@@ -354,10 +353,9 @@ All of these run in tested, deterministic code. AI never produces these numbers.
 | Estimates | “~” prefix plus a range chip. In signed lists the sign follows the “~”. | ~$142.00 · ~−$142.00 · Estimate ±$30 |
 | Dates | “Nov 4” in the current year, otherwise “Jan 9, 2027”. Add the weekday where timing matters. Relative time is secondary: today, tomorrow, in N days, yesterday, N days ago. | Wed, Nov 4 · in 8 days |
 | India (INR households, ADR-022) | The same rules in whole rupees, with `₹` and Indian digit grouping (last three digits, then pairs). Dates put the day first. Footers name the household currency. | ₹1,23,456.00 · ₹12,345 · −₹389.00 · 4 Nov · Wed, 4 Nov · 9 Jan 2027 · All amounts in INR |
-| Masking | Last 4 digits only. Emails show at most 3 characters of the name and always hide at least one. | •••4821 · sam•••@gmail.com · sa•••@x.com · j•••@x.com |
+| Masking | Last 4 digits only. Email addresses show at most 3 characters of the name and always hide at least one. | •••4821 · sam•••@example.com · sa•••@x.com · j•••@x.com |
 | Voice | Plain, short, sentence case. Offer options, never “you should”. No exclamation marks or emoji. | “Ways to close the gap” |
 | Names | Use people’s first names (“Jordan’s pay”), never “Partner 2”. | |
-| AI | Always say that AI wrote it and name the sources. | “Calculated by MoneyPilot’s planning rules from… AI wrote this summary.” |
 
 ---
 
@@ -377,4 +375,4 @@ All of these run in tested, deterministic code. AI never produces these numbers.
 - [ ] Amber appears only on decision items and errors. Partner colors are correct.
 - [ ] Loading, empty and error states exist (§5.3).
 - [ ] Keyboard, focus ring, screen-reader labels and 44 px targets checked.
-- [ ] No action moves money. AI text shows its sources.
+- [ ] No action moves money. Every number has a “See the math” link.

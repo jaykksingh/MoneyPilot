@@ -476,7 +476,7 @@ export const csvDialogClass = styles.dialog;
 
 /**
  * The CSV step (DESIGN_SPEC §5.2): pick a file, match its columns if we need to, then check the repeating bills
- * and paychecks we found. `showFound` is false in the Email & imports dialog, where the found items go straight
+ * and paychecks we found. `showFound` is false in the Imports dialog, where the found items go straight
  * to the review queue on the page behind it.
  */
 export function CsvPanel({ flow, showFound = true }: { flow: CsvFlow; showFound?: boolean }) {

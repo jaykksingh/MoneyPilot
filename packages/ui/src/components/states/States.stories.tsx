@@ -45,7 +45,7 @@ export const LoadingAfterDelay: Story = {
 
 export const ErrorState: Story = {
   render: () => (
-    <ErrorBanner title="We couldn’t reach Gmail." onRetry={() => {}}>
+    <ErrorBanner title="We couldn’t read that file." onRetry={() => {}}>
       Your plan still shows what we found earlier.
     </ErrorBanner>
   ),

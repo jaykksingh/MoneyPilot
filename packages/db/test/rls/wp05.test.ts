@@ -24,7 +24,6 @@ const newHousehold = (label: string) => ({
   id: randomUUID(),
   name: `H ${label}`,
   timezone: "America/New_York",
-  forwardingToken: `${label}-${randomUUID().slice(0, 8)}`,
 });
 
 describe("one active household per user", () => {

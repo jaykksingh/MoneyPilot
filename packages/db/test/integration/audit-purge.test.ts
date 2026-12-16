@@ -58,7 +58,7 @@ beforeAll(async () => {
   const actor = live.creator.id;
   const full = (hh: string, created: string, tomb = "null") =>
     `('${hh}', '${actor}', 'user', 'item.updated', 'item', '${randomUUID()}', '{"field":"name"}', '10.0.0.1',
-      'agent', ${created}, ${tomb})`;
+      'test-client', ${created}, ${tomb})`;
   await insert("liveOld", full(live.id, "now() - interval '2 years 1 day'"));
   await insert("liveRecent", full(live.id, "now() - interval '1 year'"));
   await insert("deletedRecent", full(deletedHousehold, "now() - interval '3 days'"));

@@ -92,7 +92,7 @@ export function ProductPreview() {
               <Mail size={16} strokeWidth={1.8} />
             </span>
             <span className={styles.chipText}>
-              <span className={styles.chipMeta}>Found in Sam’s email</span>
+              <span className={styles.chipMeta}>Found in Sam’s statement</span>
               <span className={styles.chipStrong}>Car insurance renews {SAMPLE_TEXT.carInsuranceDate}</span>
             </span>
           </div>

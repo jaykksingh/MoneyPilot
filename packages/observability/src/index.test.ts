@@ -22,7 +22,7 @@ const SECRETS = [
   "oauth-code-123",
 ];
 
-describe("createLogger redaction (CLAUDE.md hard rule 8)", () => {
+describe("createLogger redaction (hard rule 8)", () => {
   it("redacts sensitive keys at the root", () => {
     const { log, out } = capture();
     log.info({ email: "sam@example.com", refreshToken: "rt-secret", amountCents: 68400 }, "root");

@@ -13,23 +13,19 @@ import {
   ExtractedFields,
   IsoDate,
   RenewalDetails,
-  ReviewMessage,
   Uuid,
   type AppliedChange,
   type AutomationStats,
   type EditReviewItem,
   type Item,
-  type PutSenderRule,
   type ReviewDecision,
   type ReviewItem,
   type ReviewState,
-  type SenderRule,
 } from "@mp/contracts";
 import { loadEngineInput, type ApiContext, type ApiDb, type Tx } from "@mp/db";
 import { computeFullPlan } from "@mp/engine";
 import { itemFromFields, planUpdate, snapshotMatches } from "@mp/review-rules";
 import * as items from "../items/service";
-import { maskSubject } from "./mask";
 import * as repo from "./repo";
 
 export interface ReviewDeps {
@@ -116,15 +112,12 @@ function toReviewItem(row: repo.ReviewRow, lenient = false): ReviewItem | null {
     evidence = EvidenceQuote.array().safeParse([]);
   }
   if (!fields.success || !evidence.success) return null;
-  const message = ReviewMessage.safeParse(row.messageMeta);
   return {
     id: row.id,
     source: row.source,
     state: row.state,
     matchType: row.matchType,
     matchItemId: row.matchItemId,
-    // The subject is masked again on the way out (M1): digit runs of 8+ and card patterns.
-    message: message.success ? { ...message.data, subject: maskSubject(message.data.subject) } : null,
     fields: fields.data,
     evidence: evidence.data,
     evidenceStale: row.evidenceStale,
@@ -523,29 +516,6 @@ export async function undo(deps: ReviewDeps, a: Actor, id: string): Promise<Appl
     const updated = await repo.getApplied(tx, a.householdId, id, now);
     if (!updated) throw notFound("Applied change");
     return toApplied(updated);
-  });
-}
-
-// ===== Sender rules =====
-function toRule(row: repo.SenderRuleRow): SenderRule {
-  return { ...row, categoryHint: row.categoryHint as SenderRule["categoryHint"] };
-}
-
-export async function listSenderRules(deps: ReviewDeps, a: Actor) {
-  return inTx(deps, a, async (tx) => ({
-    data: (await repo.listSenderRules(tx, a.householdId)).map(toRule),
-  }));
-}
-
-export async function putSenderRule(deps: ReviewDeps, a: Actor, body: PutSenderRule) {
-  return inTx(deps, a, async (tx) => {
-    const { row, created } = await repo.upsertSenderRule(tx, a.householdId, a.userId, {
-      domain: body.domain,
-      rule: body.rule,
-      categoryHint: body.categoryHint ?? null,
-    });
-    await repo.audit(tx, a.householdId, a.userId, "sender_rule.saved", "sender_rule", row.id);
-    return { rule: toRule(row), created };
   });
 }
 

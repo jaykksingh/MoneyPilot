@@ -181,7 +181,7 @@ function Detail({ row, today, owners }: { row: RenewalRow; today: string; owners
         </Button>
       </div>
       <Link href="/imports" className={lists.link}>
-        See what we read from email
+        See what we read from your statements
       </Link>
     </aside>
   );

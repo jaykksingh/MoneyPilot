@@ -1,5 +1,5 @@
 // The sentence under each item in the selected-day panel. Amounts and dates come from the API entry;
-// the words are fixed copy (AI-written explanations arrive with WP-27).
+// the words are fixed copy.
 import { money } from "@mp/format";
 import type { CalendarEntryDto, CalendarEntryKind } from "../../../lib/api/planning-types";
 

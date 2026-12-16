@@ -16,7 +16,7 @@ function renewal(r: Partial<RenewalInput>): RenewalInput {
     every: { unit: "month", n: 12 },
     renewsOn: "2027-01-01",
     autoRenews: "yes",
-    sources: ["email"],
+    sources: ["csv"],
     ...r,
   };
 }

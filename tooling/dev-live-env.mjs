@@ -32,22 +32,8 @@ const MAIL = [
   "AWS_REGION",
 ];
 const STORAGE = ["S3_ENDPOINT", "S3_REGION", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_BUCKET_IMPORTS"];
-// Token encryption and the Gmail connection (WP-21): the runbook gives these to both the API and the worker.
-const EMAIL_INTEGRATION = [
-  "TOKEN_MASTER_KEY",
-  "KMS_TOKEN_KEY_ID",
-  "EMAIL_ADDRESS_HASH_KEY",
-  "EMAIL_WEBHOOK_SECRET",
-  "EMAIL_POLL_MINUTES",
-  "API_PUBLIC_URL",
-  "GOOGLE_GMAIL_CLIENT_ID",
-  "GOOGLE_GMAIL_CLIENT_SECRET",
-  "GMAIL_PUBSUB_TOPIC",
-  "GMAIL_PUSH_AUDIENCE",
-  "GMAIL_PUSH_SERVICE_ACCOUNT",
-  "MICROSOFT_OAUTH_CLIENT_ID",
-  "MICROSOFT_OAUTH_CLIENT_SECRET",
-];
+// Token encryption (WP-21) and the API's public URL: the runbook gives these to both the API and the worker.
+const TOKENS = ["TOKEN_MASTER_KEY", "KMS_TOKEN_KEY_ID", "API_PUBLIC_URL"];
 
 const ALLOW = {
   web: { exact: ["PORT", "WEB_PORT"], prefixes: ["NEXT_PUBLIC_"] },
@@ -67,8 +53,8 @@ const ALLOW = {
       "SUPABASE_URL",
       "SUPABASE_PUBLISHABLE_KEY",
       "SUPABASE_SECRET_KEY",
-      "AUTH_COOKIE_SECRET", // API_PUBLIC_URL comes with EMAIL_INTEGRATION
-      ...EMAIL_INTEGRATION,
+      "AUTH_COOKIE_SECRET", // API_PUBLIC_URL comes with TOKENS
+      ...TOKENS,
     ],
     prefixes: [],
   },
@@ -81,8 +67,7 @@ const ALLOW = {
       "WEB_ORIGIN",
       ...STORAGE,
       ...MAIL,
-      ...EMAIL_INTEGRATION,
-      "ANTHROPIC_API_KEY",
+      ...TOKENS,
     ],
     prefixes: [],
   },

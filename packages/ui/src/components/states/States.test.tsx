@@ -52,7 +52,7 @@ describe("ErrorBanner", () => {
   it("is an alert with what still works and one retry action", async () => {
     const onRetry = vi.fn();
     const { container } = render(
-      <ErrorBanner title="We couldn’t reach Gmail." onRetry={onRetry}>
+      <ErrorBanner title="We couldn’t read that file." onRetry={onRetry}>
         Your plan still shows what we found earlier.
       </ErrorBanner>,
     );

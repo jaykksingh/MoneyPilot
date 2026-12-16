@@ -20,7 +20,6 @@ const parent = {
   S3_SECRET_ACCESS_KEY: "secret",
   SUPABASE_SECRET_KEY: "sb-secret",
   TOKEN_MASTER_KEY: "k",
-  ANTHROPIC_API_KEY: "sk-ant",
   NEXT_PUBLIC_API_URL: "http://localhost:4000",
   NEXT_PUBLIC_STORAGE_URL: "http://localhost:9000",
   NEXT_PUBLIC_MP_MOCK: "1",
@@ -59,12 +58,7 @@ describe("envFor", () => {
     expect(env.S3_SECRET_ACCESS_KEY).toBe("secret");
     expect(env.S3_PUBLIC_ENDPOINT).toBeDefined();
     expect(env.API_PORT).toBe("4100");
-    for (const key of [
-      "WORKER_DATABASE_URL",
-      "PGBOSS_DATABASE_URL",
-      "MIGRATOR_DATABASE_URL",
-      "ANTHROPIC_API_KEY",
-    ]) {
+    for (const key of ["WORKER_DATABASE_URL", "PGBOSS_DATABASE_URL", "MIGRATOR_DATABASE_URL"]) {
       expect(env, key).not.toHaveProperty(key);
     }
   });
@@ -74,7 +68,6 @@ describe("envFor", () => {
     expect(env.WORKER_DATABASE_URL).toBe(parent.WORKER_DATABASE_URL);
     expect(env.PGBOSS_DATABASE_URL).toBe(parent.PGBOSS_DATABASE_URL);
     expect(env.TOKEN_MASTER_KEY).toBe("k");
-    expect(env.ANTHROPIC_API_KEY).toBe("sk-ant");
     for (const key of [
       "MIGRATOR_DATABASE_URL",
       "DATABASE_URL",

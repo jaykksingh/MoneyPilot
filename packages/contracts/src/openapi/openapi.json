@@ -390,17 +390,6 @@
                 },
                 "required": ["read", "write"]
               },
-              "emailConnections": {
-                "type": "object",
-                "properties": {
-                  "read": { "type": "boolean", "const": true, "description": "A downgrade never hides data" },
-                  "write": {
-                    "type": "boolean",
-                    "description": "False: the feature is read-only on this plan (writes answer entitlement_required)"
-                  }
-                },
-                "required": ["read", "write"]
-              },
               "renewalAlerts": {
                 "type": "object",
                 "properties": {
@@ -424,14 +413,7 @@
                 "required": ["read", "write"]
               }
             },
-            "required": [
-              "partnerSharing",
-              "goals",
-              "reminders",
-              "emailConnections",
-              "renewalAlerts",
-              "unlimitedItems"
-            ]
+            "required": ["partnerSharing", "goals", "reminders", "renewalAlerts", "unlimitedItems"]
           },
           "limits": {
             "type": "object",
@@ -525,10 +507,6 @@
             ]
           },
           "plan": { "type": "string", "enum": ["free", "family_plus"] },
-          "forwardingToken": {
-            "type": "string",
-            "description": "Local part of the household's forwarding address"
-          },
           "deletionScheduledFor": {
             "anyOf": [
               {
@@ -559,7 +537,6 @@
           "cushionCents",
           "primaryIncomeItemId",
           "plan",
-          "forwardingToken",
           "deletionScheduledFor",
           "version",
           "createdAt",
@@ -710,16 +687,9 @@
             },
             "required": ["reviewQueue", "tasksDue", "proposalsPending"]
           },
-          "entitlements": { "$ref": "#/components/schemas/EntitlementsInput" },
-          "connections": {
-            "type": "object",
-            "properties": {
-              "emailConnections": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
-            },
-            "required": ["emailConnections"]
-          }
+          "entitlements": { "$ref": "#/components/schemas/EntitlementsInput" }
         },
-        "required": ["household", "members", "openInvite", "badges", "entitlements", "connections"]
+        "required": ["household", "members", "openInvite", "badges", "entitlements"]
       },
       "ScheduleInput": {
         "oneOf": [
@@ -1109,7 +1079,7 @@
             ]
           },
           "status": { "type": "string", "enum": ["active", "paused", "ended", "pending_review"] },
-          "source": { "type": "string", "enum": ["manual", "csv", "email", "bank"] },
+          "source": { "type": "string", "enum": ["manual", "csv", "bank"] },
           "accountLast4": { "type": ["string", "null"] },
           "paidFrom": { "type": "string", "enum": ["account", "payroll"] },
           "markedPossiblyUnused": { "type": "boolean" },
@@ -1346,7 +1316,7 @@
             "maximum": 9007199254740991,
             "description": "Integer cents"
           },
-          "source": { "type": "string", "enum": ["manual", "csv", "email", "bank"] }
+          "source": { "type": "string", "enum": ["manual", "csv", "bank"] }
         },
         "required": ["id", "occurredOn", "amountCents", "source"]
       },
@@ -2870,10 +2840,7 @@
             "description": "Integer cents"
           },
           "markedPossiblyUnused": { "type": "boolean" },
-          "sources": {
-            "type": "array",
-            "items": { "type": "string", "enum": ["manual", "csv", "email", "bank"] }
-          },
+          "sources": { "type": "array", "items": { "type": "string", "enum": ["manual", "csv", "bank"] } },
           "foundAutomatically": { "type": "boolean" }
         },
         "required": [
@@ -3208,19 +3175,6 @@
         },
         "required": ["field", "quote"]
       },
-      "ReviewMessageInput": {
-        "type": "object",
-        "properties": {
-          "fromDomain": { "type": "string", "maxLength": 253 },
-          "subject": { "anyOf": [{ "type": "string", "maxLength": 300 }, { "type": "null" }] },
-          "receivedAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-          }
-        },
-        "required": ["fromDomain", "subject", "receivedAt"]
-      },
       "ReviewEffectInput": {
         "type": "object",
         "properties": {
@@ -3253,7 +3207,7 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
-          "source": { "type": "string", "enum": ["email", "csv"] },
+          "source": { "type": "string", "enum": ["csv"] },
           "state": {
             "type": "string",
             "enum": ["queued", "auto_applied", "confirmed", "edited", "ignored", "expired"]
@@ -3269,7 +3223,6 @@
               { "type": "null" }
             ]
           },
-          "message": { "anyOf": [{ "$ref": "#/components/schemas/ReviewMessageInput" }, { "type": "null" }] },
           "fields": { "$ref": "#/components/schemas/ExtractedFieldsInput" },
           "evidence": { "type": "array", "items": { "$ref": "#/components/schemas/EvidenceQuoteInput" } },
           "evidenceStale": { "type": "boolean" },
@@ -3316,7 +3269,6 @@
           "state",
           "matchType",
           "matchItemId",
-          "message",
           "fields",
           "evidence",
           "evidenceStale",
@@ -3510,7 +3462,7 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
-          "origin": { "type": "string", "enum": ["email", "csv", "proposal", "user", "engine"] },
+          "origin": { "type": "string", "enum": ["csv", "proposal", "user", "engine"] },
           "entityType": { "type": "string" },
           "entityId": {
             "type": "string",
@@ -3622,95 +3574,6 @@
           }
         },
         "required": ["item", "appliedChange", "plan"]
-      },
-      "SenderRuleInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "domain": {
-            "type": "string",
-            "maxLength": 120,
-            "pattern": "^(?=.{1,120}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
-          },
-          "rule": { "type": "string", "enum": ["watch", "ignore"] },
-          "categoryHint": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "housing",
-                  "utilities",
-                  "childcare",
-                  "transport",
-                  "debt",
-                  "subscription",
-                  "insurance",
-                  "membership",
-                  "vehicle_home",
-                  "income",
-                  "other"
-                ]
-              },
-              { "type": "null" }
-            ]
-          },
-          "createdBy": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-              },
-              { "type": "null" }
-            ]
-          }
-        },
-        "required": ["id", "domain", "rule", "categoryHint", "createdBy"]
-      },
-      "PutSenderRuleInput": {
-        "type": "object",
-        "properties": {
-          "domain": {
-            "type": "string",
-            "maxLength": 120,
-            "pattern": "^(?=.{1,120}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
-          },
-          "rule": { "type": "string", "enum": ["watch", "ignore"] },
-          "categoryHint": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "housing",
-                  "utilities",
-                  "childcare",
-                  "transport",
-                  "debt",
-                  "subscription",
-                  "insurance",
-                  "membership",
-                  "vehicle_home",
-                  "income",
-                  "other"
-                ]
-              },
-              { "type": "null" }
-            ]
-          }
-        },
-        "required": ["domain", "rule"],
-        "additionalProperties": false
-      },
-      "SenderRuleListInput": {
-        "type": "object",
-        "properties": {
-          "data": { "type": "array", "items": { "$ref": "#/components/schemas/SenderRuleInput" } }
-        },
-        "required": ["data"]
       },
       "AutomationStatsInput": {
         "type": "object",
@@ -5280,82 +5143,6 @@
       "ItemReminderRuleInput": {
         "anyOf": [{ "$ref": "#/components/schemas/ReminderRuleInput" }, { "type": "null" }]
       },
-      "EmailProviderIdInput": { "type": "string", "enum": ["gmail", "outlook"] },
-      "EmailReturnToInput": { "type": "string", "enum": ["/imports", "/setup"] },
-      "EmailConnectErrorInput": {
-        "type": "string",
-        "enum": [
-          "access_denied",
-          "invalid_state",
-          "exchange_failed",
-          "scope_missing",
-          "already_connected",
-          "no_household",
-          "unavailable"
-        ]
-      },
-      "StartEmailConnectionBodyInput": {
-        "type": "object",
-        "properties": { "returnTo": { "$ref": "#/components/schemas/EmailReturnToInput" } },
-        "required": ["returnTo"],
-        "additionalProperties": false
-      },
-      "EmailAuthUrlInput": {
-        "type": "object",
-        "properties": { "authUrl": { "type": "string", "format": "uri" } },
-        "required": ["authUrl"]
-      },
-      "EmailConnectionStatusInput": { "type": "string", "enum": ["connected", "paused", "error"] },
-      "EmailConnectionInput": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "provider": { "$ref": "#/components/schemas/EmailProviderIdInput" },
-          "ownerUserId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "maskedAddress": { "type": "string" },
-          "status": { "$ref": "#/components/schemas/EmailConnectionStatusInput" },
-          "lastCheckedAt": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-              },
-              { "type": "null" }
-            ]
-          },
-          "backfillMonths": { "type": "integer", "minimum": 1, "maximum": 24 },
-          "matchedCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-          "usedCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
-        },
-        "required": [
-          "id",
-          "provider",
-          "ownerUserId",
-          "maskedAddress",
-          "status",
-          "lastCheckedAt",
-          "backfillMonths",
-          "matchedCount",
-          "usedCount"
-        ]
-      },
-      "EmailConnectionListInput": {
-        "type": "object",
-        "properties": {
-          "data": { "type": "array", "items": { "$ref": "#/components/schemas/EmailConnectionInput" } },
-          "nextCursor": { "type": ["string", "null"] }
-        },
-        "required": ["data", "nextCursor"]
-      },
       "ProblemField": {
         "type": "object",
         "properties": {
@@ -5779,18 +5566,6 @@
                 "required": ["read", "write"],
                 "additionalProperties": false
               },
-              "emailConnections": {
-                "type": "object",
-                "properties": {
-                  "read": { "type": "boolean", "const": true, "description": "A downgrade never hides data" },
-                  "write": {
-                    "type": "boolean",
-                    "description": "False: the feature is read-only on this plan (writes answer entitlement_required)"
-                  }
-                },
-                "required": ["read", "write"],
-                "additionalProperties": false
-              },
               "renewalAlerts": {
                 "type": "object",
                 "properties": {
@@ -5816,14 +5591,7 @@
                 "additionalProperties": false
               }
             },
-            "required": [
-              "partnerSharing",
-              "goals",
-              "reminders",
-              "emailConnections",
-              "renewalAlerts",
-              "unlimitedItems"
-            ],
+            "required": ["partnerSharing", "goals", "reminders", "renewalAlerts", "unlimitedItems"],
             "additionalProperties": false
           },
           "limits": {
@@ -5922,10 +5690,6 @@
             ]
           },
           "plan": { "type": "string", "enum": ["free", "family_plus"] },
-          "forwardingToken": {
-            "type": "string",
-            "description": "Local part of the household's forwarding address"
-          },
           "deletionScheduledFor": {
             "anyOf": [
               {
@@ -5956,7 +5720,6 @@
           "cushionCents",
           "primaryIncomeItemId",
           "plan",
-          "forwardingToken",
           "deletionScheduledFor",
           "version",
           "createdAt",
@@ -6112,17 +5875,9 @@
             "required": ["reviewQueue", "tasksDue", "proposalsPending"],
             "additionalProperties": false
           },
-          "entitlements": { "$ref": "#/components/schemas/Entitlements" },
-          "connections": {
-            "type": "object",
-            "properties": {
-              "emailConnections": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
-            },
-            "required": ["emailConnections"],
-            "additionalProperties": false
-          }
+          "entitlements": { "$ref": "#/components/schemas/Entitlements" }
         },
-        "required": ["household", "members", "openInvite", "badges", "entitlements", "connections"],
+        "required": ["household", "members", "openInvite", "badges", "entitlements"],
         "additionalProperties": false
       },
       "Schedule": {
@@ -6521,7 +6276,7 @@
             ]
           },
           "status": { "type": "string", "enum": ["active", "paused", "ended", "pending_review"] },
-          "source": { "type": "string", "enum": ["manual", "csv", "email", "bank"] },
+          "source": { "type": "string", "enum": ["manual", "csv", "bank"] },
           "accountLast4": { "type": ["string", "null"] },
           "paidFrom": { "type": "string", "enum": ["account", "payroll"] },
           "markedPossiblyUnused": { "type": "boolean" },
@@ -6770,7 +6525,7 @@
             "maximum": 9007199254740991,
             "description": "Integer cents"
           },
-          "source": { "type": "string", "enum": ["manual", "csv", "email", "bank"] }
+          "source": { "type": "string", "enum": ["manual", "csv", "bank"] }
         },
         "required": ["id", "occurredOn", "amountCents", "source"],
         "additionalProperties": false
@@ -8328,10 +8083,7 @@
             "description": "Integer cents"
           },
           "markedPossiblyUnused": { "type": "boolean" },
-          "sources": {
-            "type": "array",
-            "items": { "type": "string", "enum": ["manual", "csv", "email", "bank"] }
-          },
+          "sources": { "type": "array", "items": { "type": "string", "enum": ["manual", "csv", "bank"] } },
           "foundAutomatically": { "type": "boolean" }
         },
         "required": [
@@ -8672,20 +8424,6 @@
         "required": ["field", "quote"],
         "additionalProperties": false
       },
-      "ReviewMessage": {
-        "type": "object",
-        "properties": {
-          "fromDomain": { "type": "string", "maxLength": 253 },
-          "subject": { "anyOf": [{ "type": "string", "maxLength": 300 }, { "type": "null" }] },
-          "receivedAt": {
-            "type": "string",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-          }
-        },
-        "required": ["fromDomain", "subject", "receivedAt"],
-        "additionalProperties": false
-      },
       "ReviewEffect": {
         "type": "object",
         "properties": {
@@ -8720,7 +8458,7 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
-          "source": { "type": "string", "enum": ["email", "csv"] },
+          "source": { "type": "string", "enum": ["csv"] },
           "state": {
             "type": "string",
             "enum": ["queued", "auto_applied", "confirmed", "edited", "ignored", "expired"]
@@ -8736,7 +8474,6 @@
               { "type": "null" }
             ]
           },
-          "message": { "anyOf": [{ "$ref": "#/components/schemas/ReviewMessage" }, { "type": "null" }] },
           "fields": { "$ref": "#/components/schemas/ExtractedFields" },
           "evidence": { "type": "array", "items": { "$ref": "#/components/schemas/EvidenceQuote" } },
           "evidenceStale": { "type": "boolean" },
@@ -8783,7 +8520,6 @@
           "state",
           "matchType",
           "matchItemId",
-          "message",
           "fields",
           "evidence",
           "evidenceStale",
@@ -8980,7 +8716,7 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
-          "origin": { "type": "string", "enum": ["email", "csv", "proposal", "user", "engine"] },
+          "origin": { "type": "string", "enum": ["csv", "proposal", "user", "engine"] },
           "entityType": { "type": "string" },
           "entityId": {
             "type": "string",
@@ -9095,95 +8831,6 @@
           }
         },
         "required": ["item", "appliedChange", "plan"],
-        "additionalProperties": false
-      },
-      "SenderRule": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "domain": {
-            "type": "string",
-            "maxLength": 120,
-            "pattern": "^(?=.{1,120}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
-          },
-          "rule": { "type": "string", "enum": ["watch", "ignore"] },
-          "categoryHint": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "housing",
-                  "utilities",
-                  "childcare",
-                  "transport",
-                  "debt",
-                  "subscription",
-                  "insurance",
-                  "membership",
-                  "vehicle_home",
-                  "income",
-                  "other"
-                ]
-              },
-              { "type": "null" }
-            ]
-          },
-          "createdBy": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-              },
-              { "type": "null" }
-            ]
-          }
-        },
-        "required": ["id", "domain", "rule", "categoryHint", "createdBy"],
-        "additionalProperties": false
-      },
-      "PutSenderRule": {
-        "type": "object",
-        "properties": {
-          "domain": {
-            "type": "string",
-            "maxLength": 120,
-            "pattern": "^(?=.{1,120}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
-          },
-          "rule": { "type": "string", "enum": ["watch", "ignore"] },
-          "categoryHint": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "housing",
-                  "utilities",
-                  "childcare",
-                  "transport",
-                  "debt",
-                  "subscription",
-                  "insurance",
-                  "membership",
-                  "vehicle_home",
-                  "income",
-                  "other"
-                ]
-              },
-              { "type": "null" }
-            ]
-          }
-        },
-        "required": ["domain", "rule"],
-        "additionalProperties": false
-      },
-      "SenderRuleList": {
-        "type": "object",
-        "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/SenderRule" } } },
-        "required": ["data"],
         "additionalProperties": false
       },
       "AutomationStats": {
@@ -10803,86 +10450,7 @@
         "required": ["offsetsDays", "channels", "alsoNotifyPartner"],
         "additionalProperties": false
       },
-      "ItemReminderRule": { "anyOf": [{ "$ref": "#/components/schemas/ReminderRule" }, { "type": "null" }] },
-      "EmailProviderId": { "type": "string", "enum": ["gmail", "outlook"] },
-      "EmailReturnTo": { "type": "string", "enum": ["/imports", "/setup"] },
-      "EmailConnectError": {
-        "type": "string",
-        "enum": [
-          "access_denied",
-          "invalid_state",
-          "exchange_failed",
-          "scope_missing",
-          "already_connected",
-          "no_household",
-          "unavailable"
-        ]
-      },
-      "StartEmailConnectionBody": {
-        "type": "object",
-        "properties": { "returnTo": { "$ref": "#/components/schemas/EmailReturnTo" } },
-        "required": ["returnTo"],
-        "additionalProperties": false
-      },
-      "EmailAuthUrl": {
-        "type": "object",
-        "properties": { "authUrl": { "type": "string", "format": "uri" } },
-        "required": ["authUrl"],
-        "additionalProperties": false
-      },
-      "EmailConnectionStatus": { "type": "string", "enum": ["connected", "paused", "error"] },
-      "EmailConnection": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "provider": { "$ref": "#/components/schemas/EmailProviderId" },
-          "ownerUserId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "maskedAddress": { "type": "string" },
-          "status": { "$ref": "#/components/schemas/EmailConnectionStatus" },
-          "lastCheckedAt": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-              },
-              { "type": "null" }
-            ]
-          },
-          "backfillMonths": { "type": "integer", "minimum": 1, "maximum": 24 },
-          "matchedCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-          "usedCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
-        },
-        "required": [
-          "id",
-          "provider",
-          "ownerUserId",
-          "maskedAddress",
-          "status",
-          "lastCheckedAt",
-          "backfillMonths",
-          "matchedCount",
-          "usedCount"
-        ],
-        "additionalProperties": false
-      },
-      "EmailConnectionList": {
-        "type": "object",
-        "properties": {
-          "data": { "type": "array", "items": { "$ref": "#/components/schemas/EmailConnection" } },
-          "nextCursor": { "type": ["string", "null"] }
-        },
-        "required": ["data", "nextCursor"],
-        "additionalProperties": false
-      }
+      "ItemReminderRule": { "anyOf": [{ "$ref": "#/components/schemas/ReminderRule" }, { "type": "null" }] }
     }
   },
   "paths": {
@@ -12757,86 +12325,6 @@
         }
       }
     },
-    "/v1/households/{hid}/sender-rules": {
-      "get": {
-        "summary": "The household's watch and ignore sender rules",
-        "tags": ["review"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            },
-            "in": "path",
-            "name": "hid",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SenderRuleList" } } }
-          },
-          "4XX": {
-            "description": "Client error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          },
-          "5XX": {
-            "description": "Server error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          }
-        }
-      },
-      "post": {
-        "summary": "Watch or ignore a sender domain (changes the rule when the domain already has one)",
-        "tags": ["review"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/PutSenderRuleInput" } }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            },
-            "in": "path",
-            "name": "hid",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SenderRule" } } }
-          },
-          "201": {
-            "description": "Default Response",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SenderRule" } } }
-          },
-          "4XX": {
-            "description": "Client error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          },
-          "5XX": {
-            "description": "Server error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          }
-        }
-      }
-    },
     "/v1/households/{hid}/goals": {
       "get": {
         "summary": "Goals with status, suggestions and the savings KPIs",
@@ -14615,245 +14103,6 @@
         ],
         "security": [],
         "responses": {
-          "4XX": {
-            "description": "Client error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          },
-          "5XX": {
-            "description": "Server error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          }
-        }
-      }
-    },
-    "/v1/households/{hid}/email-connections": {
-      "get": {
-        "summary": "Connected mailboxes of the household (masked; no tokens)",
-        "tags": ["email"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            },
-            "in": "path",
-            "name": "hid",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/EmailConnectionList" } }
-            }
-          },
-          "4XX": {
-            "description": "Client error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          },
-          "5XX": {
-            "description": "Server error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          }
-        }
-      }
-    },
-    "/v1/email-connections/{provider}/start": {
-      "post": {
-        "summary": "Start connecting a mailbox: returns the provider's consent URL (step-up MFA)",
-        "tags": ["email"],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/StartEmailConnectionBodyInput" } }
-          }
-        },
-        "parameters": [
-          {
-            "schema": { "$ref": "#/components/schemas/EmailProviderIdInput" },
-            "in": "path",
-            "name": "provider",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EmailAuthUrl" } } }
-          },
-          "4XX": {
-            "description": "Client error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          },
-          "5XX": {
-            "description": "Server error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          }
-        }
-      }
-    },
-    "/v1/email-connections/{provider}/callback": {
-      "get": {
-        "summary": "OAuth redirect target: stores the sealed token, then redirects to the web app",
-        "tags": ["email"],
-        "parameters": [
-          {
-            "schema": { "type": "string", "minLength": 1, "maxLength": 2048 },
-            "in": "query",
-            "name": "code",
-            "required": false
-          },
-          {
-            "schema": { "type": "string", "minLength": 1, "maxLength": 512 },
-            "in": "query",
-            "name": "state",
-            "required": false
-          },
-          {
-            "schema": { "type": "string", "maxLength": 200 },
-            "in": "query",
-            "name": "error",
-            "required": false
-          },
-          {
-            "schema": { "type": "string", "maxLength": 1000 },
-            "in": "query",
-            "name": "error_description",
-            "required": false
-          },
-          {
-            "schema": { "$ref": "#/components/schemas/EmailProviderIdInput" },
-            "in": "path",
-            "name": "provider",
-            "required": true
-          }
-        ],
-        "security": [],
-        "responses": {
-          "302": { "description": "Redirect to {returnTo}?connected=<provider> or ?connect_error=<code>" },
-          "4XX": {
-            "description": "Client error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          },
-          "5XX": {
-            "description": "Server error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          }
-        }
-      }
-    },
-    "/v1/email-connections/{id}/pause": {
-      "post": {
-        "summary": "Pause checking this mailbox (owner only)",
-        "tags": ["email"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/EmailConnection" } }
-            }
-          },
-          "4XX": {
-            "description": "Client error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          },
-          "5XX": {
-            "description": "Server error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          }
-        }
-      }
-    },
-    "/v1/email-connections/{id}/resume": {
-      "post": {
-        "summary": "Resume checking this mailbox (owner only)",
-        "tags": ["email"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/EmailConnection" } }
-            }
-          },
-          "4XX": {
-            "description": "Client error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          },
-          "5XX": {
-            "description": "Server error (RFC 9457 problem details)",
-            "content": {
-              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
-            }
-          }
-        }
-      }
-    },
-    "/v1/email-connections/{id}": {
-      "delete": {
-        "summary": "Disconnect: revoke at the provider, stop the watch and delete the token (owner only)",
-        "tags": ["email"],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": { "description": "Disconnected" },
           "4XX": {
             "description": "Client error (RFC 9457 problem details)",
             "content": {

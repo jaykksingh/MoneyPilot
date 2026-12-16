@@ -110,7 +110,7 @@ const TIMELINE = [
   { title: "Create your account", body: "Your email or Google, plus an optional authenticator app." },
   {
     title: "Bring in your bills",
-    body: "Connect Gmail or Outlook read-only, forward bills, or import a CSV.",
+    body: "Import a CSV statement from your bank. Repeating bills are found for you.",
   },
   { title: "Invite your partner", body: "Each of you keeps one color, so you always know who owns what." },
 ] as const;
@@ -122,14 +122,14 @@ export function SignUpAside() {
       foot={
         <>
           <ShieldCheck size={14} strokeWidth={1.8} aria-hidden="true" />
-          MoneyPilot never moves money and never stores email bodies.
+          MoneyPilot never moves money and never keeps your statement files.
         </>
       }
     >
       <div className={cx(styles.asideHeading, styles.in)} style={step(1)}>
         <h2 className={styles.asideTitle}>One plan for both of you, in three steps.</h2>
         <p className={styles.asideLead}>
-          Free to start. Upgrade to Family Plus when you want inbox capture and reminders.
+          Free to start. Upgrade to Family Plus when you want reminders and shared planning.
         </p>
       </div>
       <div className={cx(styles.timelineWrap, styles.in)} style={step(4)}>

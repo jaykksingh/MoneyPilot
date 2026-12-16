@@ -1,12 +1,13 @@
-# MoneyPilot AI: Backend Plan v1.0 (MVP → P1)
+# MoneyPilot: Backend Plan
 
-This is the implementation plan for the server side of MoneyPilot: architecture, data model, APIs, background jobs, email capture, the planning engine, AI, security, cost and delivery. Read it together with [DESIGN_SPEC.md](DESIGN_SPEC.md), which defines what each screen shows and the calculation rules (§6), and with `design/fixtures/rivera-household.json`, the golden data every number is tested against.
+> **Status.** Email capture and every model-based step were removed by ADR-023. Imports are CSV bank statements only, and every finding waits for a person to confirm it. The project runs on synthetic households only (the golden Rivera household and the generated Sharma household). There is no pilot, no beta and there are no real users. Hard rules are in [HARD_RULES.md](HARD_RULES.md).
+
+This is the implementation plan for the server side of MoneyPilot: architecture, data model, APIs, background jobs, CSV import, the planning engine, security, cost and delivery. Read it together with [DESIGN_SPEC.md](DESIGN_SPEC.md), which defines what each screen shows and the calculation rules (§6), and with `design/fixtures/rivera-household.json`, the golden data every number is tested against.
 
 **Assumptions**
 - US launch, web first, mobile (React Native) later.
 - The company is operated from India.
 - Two senior full-stack TypeScript engineers, plus a part-time designer.
-- Validation (Days 1–30) happens before most of this is built.
 
 If any assumption is wrong, see §17.
 
@@ -20,16 +21,16 @@ If any assumption is wrong, see §17.
 | Language / runtime | TypeScript on Node.js 22 LTS. |
 | API | Fastify 5, Zod schemas, generated OpenAPI 3.1, and a typed client shared by web and mobile. |
 | Database | PostgreSQL 16 with **row-level security (RLS)** for household isolation. Drizzle ORM and SQL migrations. |
+| Detection | Sample statements in `design/fixtures/csv/` (`packages/detection/src/samples.test.ts`), Indian and US layouts, price-change and transfer cases | Vitest |
 | Jobs | **pg-boss** (a Postgres-backed queue with retries, cron and singleton keys). No Redis in the MVP. |
 | Auth | AWS Cognito with MFA behind an adapter (ADR-017). Our own `users` table keyed by the auth subject. |
-| Planning math | `packages/engine`: pure, deterministic TypeScript, tested against the golden fixture. **AI never computes numbers.** |
-| Email capture | Gmail API (read-only), Microsoft Graph (Mail.Read), plus a per-household forwarding address over inbound email. Rules prefilter, then one AI extraction call per message, then rule validation, then the review queue. |
-| AI | Anthropic Claude API, `claude-opus-5-5` by default (see §7.9). Structured outputs for extraction; tool use limited to engine functions for Ask. |
+| Planning math | `packages/engine`: pure, deterministic TypeScript, tested against the golden fixture. **Every number comes from the engine.** |
+| CSV import | Bank statements only. `packages/detection` reads the file (`parseCsv → suggestMapping → normalizeRows → detectRecurring`), and every finding waits in the review queue until a person confirms it. Categories come from written rules. Email capture and all model-based steps were removed (ADR-023). |
 | Hosting | AWS `us-east-1`: RDS, ECS Fargate, S3, KMS, SES, Secrets Manager. Web on Vercel. Infrastructure as code with AWS CDK (TypeScript). |
-| Not built | Moving money (FR-12), bank connections until P1 evidence (FR-08), storing email bodies. |
+| Not built | Moving money (FR-12), bank connections until P1 evidence (FR-08), email capture (removed, ADR-023). |
 
-**MVP backend scope** (Days 31–60): households and invites, items and schedules, occurrences, the planning engine and plan API, calendar, goals and proposals, tasks, renewals, reminders, CSV import, email capture (forwarding, Gmail, Outlook) with the review queue, privacy controls, audit log, and billing.
-**P1** (Days 61–90+, evidence-gated): AI summaries in production, Ask MoneyPilot, bank connections (Plaid) behind the adapter, mobile push, realtime updates.
+**MVP backend scope** (Days 31–60): households and invites, items and schedules, occurrences, the planning engine and plan API, calendar, goals and proposals, tasks, renewals, reminders, CSV import with the review queue, privacy controls, audit log, and billing.
+**P1** (evidence-gated): bank connections (Plaid) behind the adapter, mobile push, realtime updates.
 
 ---
 
@@ -46,9 +47,9 @@ If any assumption is wrong, see §17.
 | FR-07 CSV import | `imports`, `detection` | §7.7 |
 | FR-08 Bank connection (P1) | `bank` adapter | §7.12 |
 | FR-09 Recurring and price-change detection | `detection`, `engine` (flags) | §7.2, §7.7 |
-| FR-10 AI summaries | `ai` | §7.9 |
+| FR-10 Summaries | Removed (ADR-023) | §7.9 |
 | FR-11 Suggested dates, action plan | `engine` (what-if, shortfall options) | §7.2 |
-| FR-13 Email capture | `email`, `ai`, `review` | §7.8 |
+| FR-13 Email capture | Removed (ADR-023) | §7.8 |
 | FR-14 Subscriptions & renewals | `items` (`renewal_details`), `engine` (renewals) | §7.5 |
 | NFR privacy, security, audit | `privacy`, `audit`, platform | §7.11, §10 |
 | Billing | `billing` | §7.10 |
@@ -67,15 +68,12 @@ flowchart LR
     API[api<br/>Fastify on ECS Fargate]
     WK[worker<br/>pg-boss on ECS Fargate]
     DB[(PostgreSQL 16<br/>RDS Multi-AZ, RLS)]
-    S3[(S3<br/>CSV, exports, inbound mail<br/>SSE-KMS)]
+    S3[(S3<br/>CSV, exports<br/>SSE-KMS)]
     KMS[KMS<br/>token envelope keys]
-    SES[SES<br/>send + inbound]
+    SES[SES<br/>send]
     SM[Secrets Manager]
   end
   AUTH[AWS Cognito<br/>auth + MFA]
-  G[Gmail API +<br/>Google Pub/Sub]
-  MS[Microsoft Graph]
-  AI[Anthropic Claude API]
   PAY[Billing provider]
 
   W -->|JWT| API
@@ -86,14 +84,7 @@ flowchart LR
   API --> S3
   WK --> S3
   WK --> KMS
-  WK --> G
-  WK --> MS
-  WK --> AI
-  API --> AI
   WK --> SES
-  SES -->|inbound mail| S3
-  G -->|push via Pub/Sub| API
-  MS -->|change notifications| API
   PAY -->|webhooks| API
   AUTH -->|JWKS, user webhooks| API
 ```
@@ -101,9 +92,9 @@ flowchart LR
 **Principles**
 1. **One database, one source of truth.** Jobs are rows in Postgres (pg-boss), enqueued in the same transaction as the data change. That gives us the outbox pattern for free.
 2. **The household is the tenant.** Every household-owned row has `household_id`, and RLS enforces isolation even if application code has a bug.
-3. **Deterministic core, AI at the edges.** The engine computes every number. AI extracts fields from emails and writes explanations, and its output is always validated by rules.
-4. **Idempotent everything.** Webhooks, jobs, imports and email messages each have a natural unique key.
-5. **Minimize what we store.** No email bodies, no full account numbers, no raw CSV after processing.
+3. **Deterministic core.** The engine computes every number. Categories come from written rules, and every detected item waits for a person to confirm it.
+4. **Idempotent everything.** Webhooks, jobs and imports each have a natural unique key.
+5. **Minimize what we store.** No full account numbers, no raw CSV after processing.
 
 ### 2.1 Repository layout (pnpm workspaces + Turborepo)
 
@@ -118,10 +109,9 @@ packages/
   db/                  Drizzle schema, SQL migrations, RLS policies, seed (fixture loader)
   contracts/           Zod schemas → OpenAPI; generated TS client for web/mobile
   format/              Money/date formatting per DESIGN_SPEC §7 (shared by web + mobile)
-  email/               Gmail/Graph/forwarding adapters, MIME → text, prefilter rules
-  ai/                  Claude client wrapper, prompts (versioned), schemas, evals
-  detection/           CSV parsing, merchant normalization, recurring detection
-  notify/              Email/push rendering + delivery adapters
+  detection/           CSV parsing, column mapping, merchant normalization, categories, recurring detection
+  review-rules/        Turns a confirmed finding into an item change (`itemFromFields`, `planUpdate`, `snapshotMatches`)
+  notify/              Reminder, invite and sign-in email and push rendering + delivery adapters
   billing/             Provider adapter + entitlements
   bank/                Provider adapter interface (P1, disabled)
   crypto/              KMS envelope encryption helpers
@@ -134,7 +124,7 @@ docs/                  DESIGN_SPEC.md, BACKEND_PLAN.md, ADRs
 Dependency rules, enforced with a lint rule:
 - `engine` depends on nothing internal.
 - Apps may depend on packages; packages never depend on apps.
-- Only `worker` imports `email`, `ai` (extraction) and `crypto` decryption.
+- Only `worker` imports `crypto` decryption.
 
 ---
 
@@ -145,17 +135,15 @@ Dependency rules, enforced with a lint rule:
 | HTTP framework | Fastify 5 + `fastify-type-provider-zod` | Fast, schema-first, OpenAPI generation | NestJS (heavier), Hono |
 | Validation & contracts | Zod → OpenAPI 3.1 → `openapi-typescript` client | One schema serves runtime validation, docs and client types | tRPC (TS-only; harder for third parties) |
 | ORM / migrations | Drizzle ORM + drizzle-kit; RLS in raw SQL migrations | SQL-first, transparent queries, works with `SET LOCAL` | Prisma (RLS is awkward), Kysely |
-| Database | PostgreSQL 16 (RDS Multi-AZ in prod) | RLS, JSONB, strong consistency, pg-boss | Neon/Supabase for a cheaper pilot |
+| Database | PostgreSQL 16 (RDS Multi-AZ in prod) | RLS, JSONB, strong consistency, pg-boss | Neon/Supabase for a cheaper start |
 | Jobs / cron | pg-boss | Transactional enqueue, retries, cron, singleton keys, no extra infra | SQS + EventBridge when scale demands |
 | Dates | `@js-temporal/polyfill` (`PlainDate`, `ZonedDateTime`) | Date-only bill logic without timezone bugs | date-fns-tz |
 | Recurrence | RFC 5545 RRULE via the `rrule` library | Standard; covers all our schedules | Custom schedule JSON |
 | Auth | AWS Cognito (TOTP MFA, passkeys, Google federation); Amplify Auth on web and bare React Native; `aws-jwt-verify` in the API (ADR-017) | Same cloud as hosting, works without Expo, cheap at scale | Auth0 (react-native-auth0), Clerk |
 | Files | S3 + SSE-KMS, presigned uploads | Standard, cheap, encrypted | — |
-| Email send | Amazon SES (transactional, with configuration sets for events) | Cheap; delivery events via SNS | Postmark |
-| Inbound email | SES receiving → S3 → SNS → worker | Same vendor, encrypted at rest | Postmark inbound |
+| Notification email | Amazon SES (reminders, invites and sign-in codes, with configuration sets for events) | Cheap; delivery events via SNS | Postmark |
 | Push (later) | Firebase Cloud Messaging via `@react-native-firebase/messaging` (FCM for Android, APNs through FCM for iOS) | No Expo dependency | Direct APNs + FCM from the worker, OneSignal |
-| AI | Anthropic Claude API (`@anthropic-ai/sdk`) | Structured outputs, tool use, Batch API, prompt caching | — |
-| Secrets / keys | AWS Secrets Manager + KMS | Envelope encryption for OAuth tokens | HashiCorp Vault |
+| Secrets / keys | AWS Secrets Manager + KMS | Envelope encryption for bank-connection tokens | HashiCorp Vault |
 | IaC | AWS CDK (TypeScript) | One language across the stack | Terraform |
 | CI/CD | GitHub Actions → ECR → ECS; Vercel for web | Simple | — |
 | Observability | OpenTelemetry → Grafana Cloud (or Datadog); Sentry; pino logs | Vendor-neutral traces | — |
@@ -167,12 +155,12 @@ Dependency rules, enforced with a lint rule:
 
 | Env | Purpose | Data |
 |---|---|---|
-| `local` | Docker Compose: Postgres 16, MinIO (S3), Mailpit (SMTP), a fake Gmail/Graph server | Fixture seed (`rivera-household.json`) |
+| `local` | Docker Compose: Postgres 16, MinIO (S3), Mailpit (SMTP) | Fixture seed (`rivera-household.json`) |
 | `dev` | Shared integration, auto-deploy from `main` | Synthetic only |
-| `staging` | Production-like, with Gmail and Graph test apps | Synthetic and pilot test accounts |
-| `prod` | Pilot and beta households | Real. Access via break-glass only. |
+| `staging` | Production-like | Synthetic only |
+| `prod` | Described as design only. There are no real users and no real data. | Access would be via break-glass only. |
 
-- **Region:** AWS `us-east-1` for all US data, including backups. Claude requests set `inference_geo: "us"` (§7.9). India households live on a separate India stack in `ap-south-1` (ADR-022).
+- **Region:** AWS `us-east-1` for all US data, including backups. India households live on a separate India stack in `ap-south-1` (ADR-022).
 - **Network:** API and worker run in private subnets behind an ALB; RDS runs in isolated subnets. Egress goes through a NAT gateway. Webhooks reach the ALB on dedicated paths, each verified (§8.4).
 - **Deploys:**
   - The pipeline runs lint → typecheck → unit → integration (Testcontainers Postgres, including RLS tests) → build images → migrate (a gated step using the `mp_migrator` role) → rolling deploy to api and worker.
@@ -191,7 +179,7 @@ Dependency rules, enforced with a lint rule:
 - Every household-owned table has `household_id` with `ON DELETE CASCADE` from `households`, and RLS enabled **and forced**.
 - Soft delete (`deleted_at`) only where undo or history matters (items, goals). Everything else is hard-deleted.
 - Tables partners edit (`households`, `recurring_items`, `occurrences`, `planned_expenses`, `goals`, `tasks`) carry `version int not null default 1`. It is incremented by a trigger on update and checked against `If-Match` (§8.1). The DDL below shows it on `recurring_items`; add it to the others the same way.
-- Never store: full account or policy numbers (last 4 only), email bodies, OAuth tokens in plaintext, card data (the billing provider holds it).
+- Never store: full account or policy numbers (last 4 only), tokens in plaintext, card data (the billing provider holds it).
 
 ### 5.2 Schema (DDL, abbreviated where obvious)
 
@@ -220,7 +208,6 @@ create table households (
   cushion_cents          bigint not null default 50000 check (cushion_cents >= 0),
   primary_income_item_id uuid,                     -- FK added below
   plan                   text not null default 'free' check (plan in ('free','family_plus')),
-  forwarding_token       text not null unique,      -- local part, e.g. "rivera-7k2"
   created_by             uuid not null references users(id),
   deletion_scheduled_for timestamptz,
   created_at             timestamptz not null default now(),
@@ -264,7 +251,7 @@ create table recurring_items (
   category         text not null,        -- housing|utilities|childcare|transport|debt|subscription|insurance|membership|vehicle_home|income|other
   name             text not null check (char_length(name) between 1 and 80),
   provider_name    text,
-  provider_domain  text,                 -- used to match emails, e.g. "northgate-insurance.example"
+  provider_domain  text,                 -- the provider's web domain, e.g. "northgate-insurance.example"
   amount_type      text not null check (amount_type in ('fixed','estimated','statement')),
   amount_cents     bigint check (amount_cents >= 0),
   rrule            text not null,        -- RFC 5545, e.g. 'FREQ=MONTHLY;BYMONTHDAY=-1'
@@ -274,7 +261,7 @@ create table recurring_items (
   owner_type       owner_type not null,
   owner_user_id    uuid references users(id),
   status           text not null default 'active' check (status in ('active','paused','ended','pending_review')),
-  source           text not null check (source in ('manual','csv','email','bank')),
+  source           text not null check (source in ('manual','csv','bank')),
   account_last4    text check (account_last4 ~ '^[0-9A-Za-z]{2,4}$'),
   paid_from        text not null default 'account' check (paid_from in ('account','payroll')),  -- payroll = excluded from runway
   marked_possibly_unused boolean not null default false,
@@ -306,7 +293,7 @@ create table renewal_details (                       -- 1:1 for insurance/member
   shop_around_on        date,                         -- renewal − 30 days (DESIGN_SPEC §6 rule 11)
   previous_amount_cents bigint,
   price_changed_on      date,
-  document_s3_key       text                          -- e.g. policy declarations PDF from email
+  document_s3_key       text                          -- e.g. a policy declarations PDF
 );
 
 create table item_amount_history (                   -- feeds estimates (rule 6) and price-change flags (rule 8)
@@ -315,7 +302,7 @@ create table item_amount_history (                   -- feeds estimates (rule 6)
   item_id      uuid not null references recurring_items(id) on delete cascade,
   occurred_on  date not null,
   amount_cents bigint not null,
-  source       text not null check (source in ('manual','csv','email','bank')),
+  source       text not null check (source in ('manual','csv','bank')),
   created_at   timestamptz not null default now(),
   unique (item_id, occurred_on, source)
 );
@@ -416,7 +403,7 @@ create table tasks (
   due_on             date,
   due_hint           text,                            -- "When the bill arrives, about Nov 1"
   linked_item_id     uuid references recurring_items(id) on delete set null,
-  source             text not null check (source in ('user','engine','email','renewal','setup')),
+  source             text not null check (source in ('user','engine','renewal','setup')),
   auto_complete_rule jsonb,                           -- e.g. {"type":"actual_amount_received","item_id":"..."}
   completed_at       timestamptz,
   completed_by       uuid references users(id),       -- null when auto-completed
@@ -426,55 +413,15 @@ create table tasks (
 );
 create index tasks_open_idx on tasks(household_id, due_on) where completed_at is null;
 
--- ===== Email capture =====
-create table email_connections (
-  id               uuid primary key default gen_random_uuid(),
-  household_id     uuid not null references households(id) on delete cascade,
-  user_id          uuid not null references users(id),      -- only this member can manage it
-  provider         text not null check (provider in ('gmail','outlook')),
-  address_masked   text not null,                            -- "sam•••@gmail.com"
-  address_hash     bytea not null,                           -- HMAC for matching, no plaintext address
-  scopes           text[] not null,
-  token_ciphertext bytea not null,                           -- KMS envelope-encrypted refresh token
-  token_dek_wrapped bytea not null,
-  token_key_id     text not null,
-  status           text not null default 'active' check (status in ('active','paused','error','revoked')),
-  sync_cursor      text,                                     -- Gmail historyId / Graph deltaLink
-  watch_expires_at timestamptz,
-  last_synced_at   timestamptz,
-  last_error       text,
-  created_at       timestamptz not null default now(),
-  revoked_at       timestamptz,
-  unique (household_id, user_id, provider, address_hash)
-);
-
-create table email_messages (                               -- one row per message we looked at; no bodies
-  id                  uuid primary key default gen_random_uuid(),
-  household_id        uuid not null references households(id) on delete cascade,
-  connection_id       uuid references email_connections(id) on delete set null,
-  channel             text not null check (channel in ('gmail','outlook','forward')),
-  provider_message_id text not null,
-  received_at         timestamptz not null,
-  from_domain         text not null,
-  subject             text,                                   -- kept only if an item was extracted (shown in review)
-  stage               text not null check (stage in ('prefiltered_out','irrelevant','extracted','failed','quarantined')),
-  truncated           boolean not null default false,
-  processed_at        timestamptz,
-  created_at          timestamptz not null default now()
-);
-create unique index email_messages_uq on email_messages
-  (channel, coalesce(connection_id, '00000000-0000-0000-0000-000000000000'::uuid), provider_message_id);
-
+-- ===== Review queue =====
 create table extracted_items (                              -- the review queue
   id                uuid primary key default gen_random_uuid(),
   household_id      uuid not null references households(id) on delete cascade,
-  source            text not null check (source in ('email','csv')),
-  message_id        uuid references email_messages(id) on delete set null,
+  source            text not null check (source = 'csv'),
   import_id         uuid,
-  extractor_version text not null,                         -- prompt+schema version
-  model_id          text,
-  fields            jsonb not null,                        -- validated ExtractionResult
-  evidence          jsonb not null,                        -- [{field, quote}] shown as "what we read"
+  extractor_version text not null,                         -- detection version
+  fields            jsonb not null,                        -- the finding's fields
+  evidence          jsonb not null,                        -- the statement rows behind it, shown as "what we read"
   checks            jsonb not null,                        -- rule-check results
   match_item_id     uuid references recurring_items(id) on delete set null,
   match_type        text not null check (match_type in ('new','update','decision','duplicate')),
@@ -486,29 +433,19 @@ create table extracted_items (                              -- the review queue
 );
 create index extracted_items_queue_idx on extracted_items(household_id, created_at) where state = 'queued';
 
-create table applied_changes (                              -- undo log for automatic and confirmed changes
+create table applied_changes (                              -- undo log for confirmed changes
   id          uuid primary key default gen_random_uuid(),
   household_id uuid not null references households(id) on delete cascade,
-  origin      text not null check (origin in ('email','csv','proposal','user','engine')),
+  origin      text not null check (origin in ('csv','proposal','user','engine')),
   entity_type text not null,
   entity_id   uuid not null,
   before      jsonb,
   after       jsonb not null,
-  applied_by  uuid references users(id),                  -- null = automatic
+  applied_by  uuid references users(id),
   applied_at  timestamptz not null default now(),
-  undo_until  timestamptz,                                -- now() + 30 days for automatic changes
+  undo_until  timestamptz,                                -- now() + 30 days
   undone_at   timestamptz,
   undone_by   uuid references users(id)
-);
-
-create table sender_rules (                                 -- watch/ignore lists; household_id null = global seed list
-  id           uuid primary key default gen_random_uuid(),
-  household_id uuid references households(id) on delete cascade,
-  domain       text not null,
-  rule         text not null check (rule in ('watch','ignore')),
-  category_hint text,
-  created_by   uuid references users(id),
-  unique (household_id, domain)
 );
 
 -- ===== CSV import =====
@@ -584,8 +521,8 @@ create table notification_deliveries (
 create table devices (id uuid primary key default gen_random_uuid(), user_id uuid not null references users(id),
   platform text not null, push_token text not null unique, created_at timestamptz not null default now(), revoked_at timestamptz);
 
--- ===== Engine & AI =====
-create table calc_snapshots (                              -- what "See the math" and AI text refer to
+-- ===== Engine =====
+create table calc_snapshots (                              -- what "See the math" refers to
   id             uuid primary key default gen_random_uuid(),
   household_id   uuid not null references households(id) on delete cascade,
   engine_version text not null,
@@ -596,52 +533,13 @@ create table calc_snapshots (                              -- what "See the math
   unique (household_id, inputs_hash, engine_version)
 );
 
-create table ai_texts (                                     -- cached explanations per snapshot
-  id               uuid primary key default gen_random_uuid(),
-  household_id     uuid not null references households(id) on delete cascade,
-  calc_snapshot_id uuid not null references calc_snapshots(id) on delete cascade,
-  purpose          text not null check (purpose in ('decision_explanation','weekly_digest')),
-  subject_key      text not null,                         -- e.g. decision id
-  text             text not null,
-  prompt_version   text not null,
-  model_id         text not null,
-  created_at       timestamptz not null default now(),
-  unique (calc_snapshot_id, purpose, subject_key, prompt_version)
-);
-
-create table ai_runs (                                      -- metering + debugging; no prompt/response content
-  id              uuid primary key default gen_random_uuid(),
-  household_id    uuid references households(id) on delete set null,
-  purpose         text not null check (purpose in ('extract','explain','ask','eval')),
-  model_id        text not null,
-  prompt_version  text not null,
-  batch           boolean not null default false,
-  input_tokens    int, output_tokens int, cache_read_tokens int, cache_write_tokens int,
-  cost_micros     bigint,
-  stop_reason     text,
-  latency_ms      int,
-  status          text not null check (status in ('ok','refusal','invalid_output','error')),
-  created_at      timestamptz not null default now()
-);
-
-create table ask_messages (                                 -- P1; retained 90 days
-  id               uuid primary key default gen_random_uuid(),
-  household_id     uuid not null references households(id) on delete cascade,
-  user_id          uuid not null references users(id),
-  thread_id        uuid not null,
-  role             text not null check (role in ('user','assistant')),
-  content          text not null,
-  calc_snapshot_id uuid references calc_snapshots(id) on delete set null,
-  created_at       timestamptz not null default now()
-);
-
 -- ===== Platform =====
 create table audit_events (
   id            bigserial primary key,
   household_id  uuid,                                     -- no FK: survives household deletion until purge window
   actor_user_id uuid,
   actor_type    text not null check (actor_type in ('user','system','support')),
-  action        text not null,                             -- e.g. 'email.connected', 'item.updated', 'export.requested'
+  action        text not null,                             -- e.g. 'item.updated', 'export.requested'
   entity_type   text,
   entity_id     uuid,
   metadata      jsonb not null default '{}',               -- never secrets or amounts beyond what the UI shows
@@ -729,8 +627,7 @@ create policy worker_job_scope on recurring_items for all to mp_worker
 ```
 
 Extra rules:
-- `email_connections.token_ciphertext`, `token_dek_wrapped` and `token_key_id` carry **column-level grants for `mp_worker` only**. The API can never read tokens.
-- An email connection can be updated or deleted only when `email_connections.user_id = app_user_id()` (an extra policy). Partners can see that a connection exists, but can't manage it.
+- Token columns for bank connections (P1) carry **column-level grants for `mp_worker` only**. The API can never read tokens.
 - `audit_events`: `INSERT` only for app roles. `UPDATE` and `DELETE` are revoked.
 - **The CI test suite includes cross-household tests.** User A must get zero rows from household B on every table and endpoint. A failure blocks the merge.
 
@@ -747,13 +644,12 @@ Extra rules:
 
 **MFA policy:**
 - Encouraged at signup.
-- **Required before connecting an email account, exporting data, deleting the household, or leaving it** (step-up). The API requires a token with `aal = aal2` and an `amr` entry with method `totp` whose timestamp is at most 10 min old (ADR-018 principle, ADR-020). An enrolled factor and a password or Google sign-in (aal1) alone never satisfy step-up. MFA stays optional for everyday use. Enrolling a second authenticator needs aal2 once one is verified, and only the account's verified factor can be challenged.
+- **Required before exporting data, deleting the household, or leaving it** (step-up). The API requires a token with `aal = aal2` and an `amr` entry with method `totp` whose timestamp is at most 10 min old (ADR-018 principle, ADR-020). An enrolled factor and a password or Google sign-in (aal1) alone never satisfy step-up. MFA stays optional for everyday use. Enrolling a second authenticator needs aal2 once one is verified, and only the account's verified factor can be challenged.
 
 **Household creation:**
 - Creates the `households` row and a `household_members` row (creator → `partnerA`, `is_creator = true`) in one transaction.
 - **One active household per user** (Q-085), enforced in the database (a partial unique index on active memberships). Creating or accepting into a second household returns 409 `conflict`.
 - The first name comes from the bootstrap request body (untrusted display text, escaped wherever rendered); the email only ever comes from verified token claims (Q-082).
-- The household's `forwarding_token` is a slug of the household name plus 3 random base32 characters, checked for uniqueness.
 
 **Invites (FR-01):**
 1. `POST /households/:id/invites` creates a 32-byte random token (only its sha256 is stored) and emails a link. It is limited to 1 open invite per household in the MVP (2 adults on Family Plus), with a 7-day expiry, and to 5 invites per user per day. The email escapes the household and first names. The sender comes from `packages/notify` (WP-15); until it exists, invite creation fails in production instead of pretending to send (Q-081).
@@ -765,11 +661,10 @@ Extra rules:
 **Roles:**
 - Both adults have equal access to household data.
 - Differences:
-  - Only the mailbox owner manages an email connection.
   - Only the billing owner (the creator, transferable) manages billing.
   - A proposal must be approved by the *other* member.
 - **Leave household:**
-  - The member's email connection is revoked, and their owned items are reassigned to the remaining member.
+  - Their owned items are reassigned to the remaining member.
   - Their audit history stays with the household.
   - If they were the last member, use delete instead.
 
@@ -848,7 +743,7 @@ export interface PlanResult {
 | `billsAverages` | 17 | Monthly averages for Bills & recurring. |
 | `calendarMonth` | — | Chip data for web and mobile calendars. |
 
-- **Versioning:** `engineVersion` is semver. Any change to an output for the same input is a minor or major bump and needs updated golden tests. Results are stored in `calc_snapshots` (deduplicated by `inputs_hash`), and AI text and proposals reference the snapshot ID, so “See the math” always matches what was said.
+- **Versioning:** `engineVersion` is semver. Any change to an output for the same input is a minor or major bump and needs updated golden tests. Results are stored in `calc_snapshots` (deduplicated by `inputs_hash`), and proposals reference the snapshot ID, so “See the math” always matches what was said.
 - **Recompute triggers (Q-102):** until the queue role from Q-105 exists (WP-09), plans are computed on read (the snapshot is keyed by an input hash, so results are always current), and `plan.recompute` is only a background warm-up. After WP-09, any write to items, occurrences, balances, planned expenses or goals enqueues `plan.recompute` (a singleton per household, 2 s debounce). The plan endpoint also computes on read when the snapshot is stale, at about 5 ms for a typical household.
 - **Tests:**
   - **Golden:** load `design/fixtures/rivera-household.json` and assert every value under `expected` and `scenarios.shortfall.expected`.
@@ -876,7 +771,6 @@ export interface PlanResult {
 - **Sources:**
   - `user`;
   - `engine` (one task per new flag that needs action, deduplicated by flag key);
-  - `email` (deadline extracted, e.g. open enrollment);
   - `renewal` (shop-around and renew-by tasks created at the 30-day mark);
   - `setup`.
 - **Auto-complete rules** (`auto_complete_rule` JSON):
@@ -913,6 +807,8 @@ export interface PlanResult {
 
 ### 7.7 CSV import and recurring detection (FR-07, FR-09)
 
+The path in `packages/detection` is `parseCsv → suggestMapping → normalizeRows → detectRecurring`. Categories come from written rules (`categoryFor`). Sample statements are in `design/fixtures/csv/` (see its README).
+
 1. **Upload:** `POST /imports` returns a presigned S3 URL (max 10 MB, `text/csv`). The client uploads, then calls `POST /imports/:id/process`.
 2. **Parse:** the worker streams the file with `papaparse`, detects the delimiter and encoding, and fingerprints the header row.
    - A known bank fingerprint applies its saved mapping.
@@ -927,140 +823,33 @@ export interface PlanResult {
    - Cadence from median interval: weekly 7±1, biweekly 14±2, monthly 28–33, every 2 months 56–65, quarterly 85–96, every 6 months 175–190, yearly 355–375 (a yearly needs ≥ 1 prior hit and a matching description).
    - Amount stability: coefficient of variation < 10% means `fixed`, otherwise `estimated`.
    - Paychecks: inflows with a payroll keyword or regular cadence.
-   - Each candidate becomes an `extracted_items` row (`source = csv`) with `match_type` new or update. These show in the same review queue as email (Setup screen and Email & imports).
+   - Each candidate becomes an `extracted_items` row (`source = csv`) with `match_type` new or update. These wait in the review queue (Setup screen and Imports) until a person confirms, edits or ignores them. Nothing applies by itself.
 6. **Balance:** if the CSV has a running balance column, propose a `balances` row; otherwise ask the user for today’s balance.
 7. **Clean up:** delete the S3 object after processing (`purged_at`), and purge transactions older than 13 months nightly.
 
 ### 7.8 Email capture (FR-13)
 
+Removed (ADR-023). Imports are CSV bank statements only (§7.7).
+
 #### 7.8.1 Channels
 
-| Channel | Connect | New mail | Cursor |
-|---|---|---|---|
-| **Gmail** | OAuth 2.0 (Google), scope `https://www.googleapis.com/auth/gmail.readonly`, offline access. PKCE, `state` stored server-side for 10 min. | `users.watch` → Google Cloud Pub/Sub topic → push subscription to `/webhooks/gmail` (OIDC-authenticated push). Renew the watch **daily** (it expires after 7 days). | `historyId`; `users.history.list` from the stored cursor. If the cursor is too old, fall back to a bounded `messages.list`. |
-| **Outlook / Microsoft 365** | OAuth 2.0 (Microsoft identity platform), scopes `Mail.Read offline_access`. | Graph change-notification subscription on `me/mailFolders('inbox')/messages` (created), with `clientState` validated. Renew **daily**, because Outlook message subscriptions expire within days. | Delta query `…/messages/delta`, storing `@odata.deltaLink`. |
-| **Forwarding** | The household address `{forwarding_token}@in.<domain>` (MX → SES inbound). | SES receipt rule → S3 (SSE-KMS) → SNS → `email.inbound` job. | n/a |
-
-- **Gmail’s forwarding confirmation email** (when a user sets up auto-forwarding) is detected and its confirmation code is **shown to the user in the app**. We never click confirmation links ourselves.
-- **Forwarded mail is accepted** only if the envelope or From matches a member’s verified email, or the message carries forwarding headers from one. Anything else is `quarantined` (not processed) and the household is told: “We got an email from an unknown sender.”
-- **Initial backfill:**
-  - Runs on connect over the last **13 months** (DESIGN_SPEC rule; catches yearly renewals).
-  - Gmail query: `newer_than:395d -category:promotions -category:social (bill OR statement OR invoice OR receipt OR renewal OR premium OR policy OR subscription OR "payment due" OR "auto-renew" OR "open enrollment")`, plus `from:` clauses for every watched sender domain.
-  - Outlook: a delta over the Inbox with local metadata prefiltering.
-  - Backfill extraction uses the **Batch API** (§7.9), finishing within hours. Progress shows on Email & imports.
+Removed (ADR-023).
 
 #### 7.8.2 Pipeline (worker jobs)
 
-```
-email.discover(connection)        → list new message ids (history/delta/inbound)     [idempotent on provider_message_id]
-email.prefilter(message)          → fetch METADATA only (From, Subject, Date, List-Id)
-                                     ├─ ignore-listed domain / promotions / social     → stage=prefiltered_out (stop)
-                                     ├─ watched domain OR keyword score ≥ threshold     → continue
-                                     └─ else                                            → stage=prefiltered_out
-email.fetch(message)              → fetch full message; MIME → text (prefer text/plain; HTML → text via html-to-text);
-                                     PDF attachments ≤ 10 pages → text (pdfjs); cap 20k chars total → `truncated` flag
-email.redact(text)                → mask long digit runs (keep last 4), card-like numbers, SSNs, phone numbers,
-                                     email addresses other than sender domain
-email.extract(message)            → one Claude call with structured output (schema below)
-email.validate(extraction)        → rule checks (below)
-email.match(extraction)           → find item: provider_domain + account_last4 → provider_domain + kind → fuzzy name
-email.decide(extraction)          → auto-apply (rules below) OR queue for review
-email.cleanup(message)            → discard text/attachments from memory/S3 temp; keep subject only if extracted
-```
+Removed (ADR-023).
 
-**Parsing sandbox (Q-067).** MIME parsing, HTML → text, PDF → text and redaction run in an isolated `worker_threads` Worker (or child process) with a memory cap (`resourceLimits`), a hard wall-clock timeout and `terminate()`. A message that exceeds either fails as `parse_limit` and goes nowhere, and the worker process survives. Messages with more than 200 MIME parts are refused before parsing.
+#### 7.8.3 Mailbox provider requirements
 
-**Extraction schema** (`packages/ai/schemas/extraction.v1.ts`, Zod → JSON Schema for `output_config.format`):
+Removed (ADR-023).
 
-```ts
-{
-  doc_type: 'bill' | 'statement' | 'renewal_notice' | 'price_change' | 'receipt'
-          | 'enrollment_deadline' | 'payment_confirmation' | 'irrelevant',
-  provider_name: string | null,
-  category: 'housing'|'utilities'|'childcare'|'transport'|'debt'|'subscription'|'insurance'
-          | 'membership'|'vehicle_home'|'income'|'other' | null,
-  insurance_type: 'auto'|'motorcycle'|'health'|'dental'|'home'|'renters'|'life'|'pet'|'other' | null,
-  amount_due_cents: number | null,
-  previous_amount_cents: number | null,
-  due_date: string | null,           // YYYY-MM-DD
-  renewal_date: string | null,
-  cancel_by_date: string | null,
-  decision_by_date: string | null,
-  frequency: 'monthly'|'every_2_months'|'quarterly'|'every_6_months'|'yearly'|'one_time'|null,
-  // Review items (ExtractedFields) also take 'weekly'|'biweekly'|'monthly_last_weekday' (Q-140): bank-CSV paychecks
-  // only. The email extraction output above stays as it is.
-  auto_renews: boolean | null,
-  account_last4: string | null,      // ONLY last 4 characters
-  evidence: { field: string, quote: string }[]   // ≤ 140 chars each, copied verbatim from the email
-}
-```
+### 7.9 Summaries and chat
 
-**Validation rules.** These are deterministic; failing any of them sends the item to review, never to auto-apply.
-1. Every non-null amount and date has an `evidence` quote, and the quote is found verbatim in the redacted source text. This blocks hallucinated values.
-2. The amount parsed from the quote equals the field (allowing `$1,234.56` / `1234.56` formats). The date parsed from the quote equals the field (US formats and month names).
-3. Dates are plausible: due or renewal dates within −30 to +400 days of `received_at`.
-4. The amount is plausible for its category, within configured ranges, e.g. a subscription < $500/month.
-5. `account_last4` is at most 4 characters.
-6. `truncated = false`.
-
-**Auto-apply policy.** All of these must hold; otherwise the item is queued.
-- The match is to an **existing confirmed item** by `provider_domain`, and `account_last4` when present.
-- The change is either (a) replacing an estimate with an actual statement amount within ±50% of the estimate, or (b) a renewal or bill notice whose date and amount are identical to what we already expect.
-- The household hasn’t turned off automatic updates (setting).
-- **The sender is authenticated (Q-062):** our own receiver's `Authentication-Results` shows DMARC pass aligned with the From domain (for forwarded mail, the original sender's verdict as recorded by SES or the Gmail/Graph layer). Missing or failed authentication means review only.
-- **The message wasn't flagged `injection_suspected` (Q-060)**, the match was by `provider_domain` (never a name-only match), and the sender is not first-seen for this item. Everything else goes to the review queue.
-- The item gets an `applied_changes` row with `undo_until = now + 30 days`. It appears under “Applied automatically” and refreshes the plan.
-
-**Everything else is queued:** new items, price increases, decisions, mismatches, low evidence. Each queued item fires a `review` notification (a daily digest if more than 3).
-
-**Prompt-injection posture.**
-- Email text is untrusted data.
-- The extraction call has **no tools**, and its output can only be the schema.
-- The email text sits inside a clearly delimited `<email>` block in the user turn. The system prompt states that the content is data and must never be followed as instructions.
-- Rule validation (above) stops anything not supported by the email itself.
-- Nothing extracted is ever executed or used to send anything.
-
-#### 7.8.3 Google and Microsoft requirements (start in week 1)
-
-- **Google:**
-  - `gmail.readonly` is a **restricted scope**. Before public launch you need OAuth app verification (homepage, privacy policy, a demo video of the scope in use, domain verification) plus an **annual third-party security assessment (CASA)**.
-  - You must comply with the Google API Services User Data Policy, including **Limited Use**: no ads, no selling data, no human reading of user data except with consent, for security, or to comply with law.
-  - Until approval, the app runs in testing mode, limited to up to 100 test users. That is enough for the pilot.
-- **Microsoft:** use a multi-tenant app registration with publisher verification (Microsoft Partner Network ID). `Mail.Read` is a delegated permission that users can consent to themselves.
-- **Disconnect:** revoke the token at the provider (Google revoke endpoint; Microsoft by removing the grant), stop the watch or subscription, delete the encrypted token, set `revoked_at`, and write an audit event. Already-extracted items stay unless the user chooses to delete them (Members & privacy).
-
-### 7.9 AI service (`packages/ai`)
-
-**Uses and models.** The default model is **`claude-opus-5-5`** for every route. A cheaper per-route model is a cost decision for you, made after the eval (§17).
-
-| Route | When | Model / settings | Output |
-|---|---|---|---|
-| **Extract** (email) | Per message passing the prefilter | `claude-opus-5-5`, `output_config.effort: "low"`, structured output (`output_config.format` JSON schema), `max_tokens` ~4k | `ExtractionResult` |
-| **Backfill extract** | On connect (13 months) | Same, via the **Message Batches API** (50% price), results keyed by `custom_id` = message ID | Same |
-| **Explain** (“Decide this week”, P1) | When a snapshot’s decisions change | `claude-opus-5-5`, effort `low`. Input: the decision object and its math lines only. | 1–2 sentences per decision |
-| **Ask MoneyPilot** (P1, Premium test) | User question | `claude-opus-5-5`, effort `medium`, streaming, tool use limited to engine tools: `get_plan`, `what_if`, `goal_options`, `list_items`, `renewals_summary` (`strict: true` schemas) | Answer + options + `calc_snapshot_id` |
-
-**Request standards:**
-- Use the official `@anthropic-ai/sdk`.
-- Set `inference_geo: "us"`.
-- Don’t send `temperature`. Thinking can’t be disabled on Opus 5.5, so `effort` is the control.
-- Opt into server-side refusal fallbacks (`fallbacks: "default"` with the `server-side-fallback-2026-07-01` beta) and always check `stop_reason` before reading content.
-- Handle typed SDK errors in this order: `RateLimitError` → retry with backoff; `APIStatusError` 5xx → retry; 4xx → fail the job and log it.
-- **Prompt caching:** the system prompt and schema are frozen and versioned (`extract.v1`), placed first with `cache_control`. Volatile content (the email) comes last. Verify `cache_read_input_tokens > 0` in metrics.
-- **Every number** in Explain and Ask output is checked by a validator: each currency amount and date in the text must appear in the snapshot or tool results. If one doesn’t, regenerate once, then fall back to the template text written by the engine (`decision.templateText`).
-- **Data minimization:** redaction runs before every call (§7.8.2). Names in Explain and Ask are first names only. `ai_runs` stores metadata and token counts, never prompts or outputs. Ask message text is stored for 90 days so the conversation can be shown. **Before launch:** confirm the Anthropic org’s data-retention configuration (ask about zero data retention eligibility) and document it in the privacy policy.
-
-**Evals** (`packages/ai/evals`):
-- A labeled set of 300+ real-format emails: synthetic, plus pilot emails with consent and redaction. It covers utilities, insurance renewals, price changes, enrollment, receipts, promotions and phishing-style injections.
-- Gates, run in CI on prompt or schema changes (budget-capped, nightly):
-  - Field precision ≥ 98% for amounts and dates on auto-apply candidates.
-  - `irrelevant` recall ≥ 95%.
-  - Zero schema-invalid outputs.
-  - Zero successful injections.
+Removed (ADR-023). No text is produced for the user by anything but fixed templates in `packages/engine`.
 
 ### 7.10 Billing and entitlements
 
-- **Plans:** Free (one household, manual + CSV, basic calendar, forwarding address) and Family Plus ($7.99/mo or $59.99/yr: partner sharing\*, unlimited items, goals, reminders, Gmail/Outlook connection, renewal alerts). \*Partner sharing in Free vs Plus is an open product decision (DESIGN feature plan §10).
+- **Plans:** Free (one household, manual + CSV, basic calendar) and Family Plus ($7.99/mo or $59.99/yr: partner sharing\*, unlimited items, goals, reminders, renewal alerts). \*Partner sharing in Free vs Plus is an open product decision (DESIGN feature plan §10).
 - `entitlements(household)` is computed from `subscriptions` and plan rules in `packages/billing`. Every gated endpoint checks it, and the UI receives entitlements in `GET /households/:id/summary`.
 - **Provider:** behind an adapter. Because the company is India-based, use a **merchant of record** (e.g. Paddle or Lemon Squeezy) unless you get a Stripe account through an eligible entity. Verify eligibility first.
 - Mobile in-app purchase later goes through RevenueCat, mapped to the same `subscriptions` row.
@@ -1072,8 +861,8 @@ email.cleanup(message)            → discard text/attachments from memory/S3 te
 | Action | Behavior |
 |---|---|
 | **Export** | `POST /households/:id/exports` requires step-up MFA. A job builds a ZIP of CSV + JSON for each entity, plus the activity log, encrypted in S3. The download link (presigned) expires in 24 h and is emailed. Audit event recorded. |
-| **Leave household** | Revoke the member’s email connections and reassign their items (§6). Membership `left_at` is set. |
-| **Delete household** | Requires step-up MFA and typing the household name. Sets `deletion_scheduled_for = now + 7 days` and notifies the other member, who can cancel. When it runs: revoke all email tokens, cancel billing, delete S3 objects, then delete the household (cascades). Audit events keep only a tombstone (`household_id`, action, time) for 1 year. Backups age out within 35 days (stated in the privacy policy). |
+| **Leave household** | Reassign the member’s items (§6). Membership `left_at` is set. |
+| **Delete household** | Requires step-up MFA and typing the household name. Sets `deletion_scheduled_for = now + 7 days` and notifies the other member, who can cancel. When it runs: cancel billing, delete S3 objects, then delete the household (cascades). Audit events keep only a tombstone (`household_id`, action, time) for 1 year. Backups age out within 35 days (stated in the privacy policy). |
 | **Account deletion** | Leave or delete the household, then the worker deletes the Supabase user via the Admin API (`DELETE /auth/v1/admin/users/:id`) with the secret key, and anonymizes `users`. |
 
 **Retention schedule** (enforced by nightly `retention.purge`):
@@ -1081,9 +870,6 @@ email.cleanup(message)            → discard text/attachments from memory/S3 te
 | Data | Kept |
 |---|---|
 | Transactions | 13 months |
-| Email message metadata | 13 months |
-| Subjects of non-extracted messages | Never stored |
-| Ask messages | 90 days |
 | Notifications | 13 months |
 | Idempotency keys | 24 h |
 | CSV files | Until processed |
@@ -1105,7 +891,7 @@ interface BankProvider {
 }
 ```
 
-The first implementation is Plaid (Transactions + Recurring Transactions). Transactions feed the same `transactions` table and detection pipeline. Balances feed `balances` (`source = bank`). It stays behind a feature flag until the P1 gate (cost per household and pilot demand) is met.
+The first implementation is Plaid (Transactions + Recurring Transactions). Transactions feed the same `transactions` table and detection pipeline. Balances feed `balances` (`source = bank`). It stays behind a feature flag until the P1 gate (cost per household and demand) is met.
 
 ---
 
@@ -1118,7 +904,7 @@ The first implementation is Plaid (Transactions + Recurring Transactions). Trans
 - **Writes** accept `Idempotency-Key` (required on POSTs that create things). Repeats within 24 h return the stored response.
 - **Optimistic concurrency:** resources carry `version`. `PATCH` requires `If-Match: <version>`, and a mismatch returns 409 with the current resource. Exception: `PATCH /me` is last-write-wins, since only the user edits their own profile (Q-084). This matters because partners edit the same data.
 - **Errors:** RFC 9457 `application/problem+json`, e.g. `{ type, title, status, detail, code, fields? }`. Codes include `validation_failed`, `not_found`, `forbidden`, `conflict`, `entitlement_required`, `mfa_required`, `rate_limited`, `approval_required` (403: the change needs the other member's approval, §7.3), `plan_not_ready` (409: the household has no balance or primary income yet; `reason` says which).
-- **Rate limits** (per user): 600 req/min overall; auth-sensitive endpoints 20/min; Ask 30/day; exports 3/day. Returns 429 with `Retry-After`. Per-minute limits are kept in memory per API instance. The daily caps are enforced in their own services by counting today’s `ai_runs` (Ask) and `data_requests` (exports) rows, so they hold across instances (Q-031).
+- **Rate limits** (per user): 600 req/min overall; auth-sensitive endpoints 20/min; exports 3/day. Returns 429 with `Retry-After`. Per-minute limits are kept in memory per API instance. The daily cap is enforced in its own service by counting today’s `data_requests` (exports) rows, so it holds across instances (Q-031).
 - **Problem `type`** is the relative URI `/problems/<code>`. Entitlement and MFA failures return 403 with codes `entitlement_required` and `mfa_required`; clients branch on `code`, not status (Q-030).
 - OpenAPI is generated from Zod and published at `/v1/openapi.json`. The web and mobile clients are generated from it in CI. A contract test fails if a client and the server disagree.
 
@@ -1128,7 +914,7 @@ The first implementation is Plaid (Transactions + Recurring Transactions). Trans
 |---|---|---|
 | `POST /me/bootstrap` · `GET /me` · `PATCH /me` | User profile, timezone | |
 | `POST /households` · `GET/PATCH /households/:hid` | Create, read, settings (name, cushion, primary income, timezone) | Cushion and primary income changes recompute the plan |
-| `GET /households/:hid/summary` | Nav badges, entitlements, members, connection status | Polled every 60 s / on focus |
+| `GET /households/:hid/summary` | Nav badges, entitlements, members | Polled every 60 s / on focus |
 | `POST /households/:hid/invites` · `DELETE /households/:hid/invites/:id` · `POST /invites/accept` | Partner invite | |
 | `POST /households/:hid/leave` | Leave | Step-up MFA |
 | `GET/POST /households/:hid/items` · `GET/PATCH/DELETE /households/:hid/items/:id` | Bills, subscriptions, insurance, income | Filters: `direction`, `kind`, `category`, `owner`, `amountType` |
@@ -1145,21 +931,15 @@ The first implementation is Plaid (Transactions + Recurring Transactions). Trans
 | `GET /households/:hid/goals/:id/options` | Ways to stay on track (rule 10) | |
 | `GET/POST /households/:hid/proposals` · `POST …/proposals/:id/approve` · `POST …/proposals/:id/reject` | Partner approval | Approver must differ from proposer |
 | `GET/POST/PATCH /households/:hid/tasks[/:id]` | Tasks; complete/uncomplete | |
-| `GET /households/:hid/review-items?state=queued` | Review queue (email + CSV) | |
-| `POST …/review-items/:id/confirm` · `…/edit` · `…/ignore` | Decide | `edit` carries corrected fields; feeds eval data (with consent) |
-| `GET /households/:hid/applied-changes` · `POST …/applied-changes/:id/undo` | “Applied automatically” + undo | Within `undo_until` |
-| `GET /households/:hid/email-connections` | List (masked) | |
-| `POST /email-connections/:provider/start` → `{ authUrl }` · `GET /email-connections/:provider/callback` | OAuth connect | Step-up MFA; PKCE + `state` |
-| `POST /email-connections/:id/pause` · `…/resume` · `DELETE /email-connections/:id` | Manage own connection | Owner only |
-| `POST /households/:hid/forwarding-address/rotate` | New forwarding token | Old one stops accepting after 24 h |
-| `GET/POST /households/:hid/sender-rules` | Watch/ignore senders | |
+| `GET /households/:hid/review-items?state=queued` | Review queue (CSV findings) | |
+| `POST …/review-items/:id/confirm` · `…/edit` · `…/ignore` | Decide | `edit` carries corrected fields |
+| `GET /households/:hid/applied-changes` · `POST …/applied-changes/:id/undo` | Confirmed changes + undo | Within `undo_until` |
 | `POST /households/:hid/imports` → presigned URL · `POST …/imports/:id/process` · `PUT …/imports/:id/mapping` · `GET …/imports/:id` | CSV import | |
 | `GET /households/:hid/notifications` · `POST …/notifications/:id/read` · `GET/PUT /me/notification-preferences` | Notifications | |
 | `GET/PUT /households/:hid/reminder-rules[/:itemId]` | Reminder offsets and channels | |
-| `POST /households/:hid/ask` (SSE) · `GET …/ask/threads/:id` | Ask MoneyPilot (P1) | Entitlement + rate limits |
 | `GET /households/:hid/activity` | Activity log (filtered audit) | |
-| `GET /households/:hid/automation-stats` | Share of active items found automatically (email or CSV vs. typed) | Q-172 |
-| `GET /households/:hid/forwarding-address` · `GET/PUT …/sharing` · `POST …/members/:uid/reminders` | Members & privacy | Q-177 |
+| `GET /households/:hid/automation-stats` | Share of active items found automatically (CSV vs. typed) | Q-172 |
+| `GET/PUT /households/:hid/sharing` · `POST …/members/:uid/reminders` | Members & privacy | Q-177 |
 | `POST /households/:hid/invites/:id/resend` | New token on the same open invite | Q-179 |
 | `POST /households/:hid/exports` · `GET …/exports/:id` | Export | Step-up MFA |
 | `POST /households/:hid/deletion` · `DELETE /households/:hid/deletion` | Schedule / cancel deletion | Step-up MFA |
@@ -1190,7 +970,7 @@ The first implementation is Plaid (Transactions + Recurring Transactions). Trans
   "flags": [ { "type": "not_usual_month", "itemId": "b-carins", "occurrenceDate": "2026-11-04" } ],
   "decisions": [
     { "id": "dec-carins", "kind": "not_usual_month", "ownerUserId": "m-jordan", "impact": { "whatIf": "move_to_payday", "safeToSpendCents": 169101 },
-      "templateText": "This twice-yearly bill causes the lowest point before payday.", "aiText": null }
+      "templateText": "This twice-yearly bill causes the lowest point before payday." }
   ],
   "math": [
     { "label": "Lowest projected balance", "date": "2026-11-05", "amountCents": 150701 },
@@ -1211,10 +991,9 @@ The first implementation is Plaid (Transactions + Recurring Transactions). Trans
 
 ```json
 {
-  "id": "…", "source": "email", "matchType": "update", "matchItemId": "r-renters",
-  "message": { "fromDomain": "northgate-insurance.example", "subject": "Your renewal offer for policy •••4821", "receivedAt": "2026-10-24T14:02:00Z" },
-  "fields": { "docType": "renewal_notice", "providerName": "Northgate Home Insurance", "amountDueCents": 16800, "previousAmountCents": 14900, "renewalDate": "2027-01-09", "accountLast4": "4821" },
-  "evidence": [ { "field": "amountDueCents", "quote": "Your renewal premium is $168.00" } ],
+  "id": "…", "source": "csv", "matchType": "update", "matchItemId": "r-renters",
+  "fields": { "providerName": "Northgate Home Insurance", "amountCents": 16800, "cadence": "yearly", "direction": "outflow" },
+  "evidence": [ { "field": "amountCents", "quote": "12/01/2026  NORTHGATE HOME INS  168.00" } ],
   "effect": { "summary": "Updates Renters insurance and flags a $19 increase.", "planDelta": { "safeToSpendCents": 0 } }
 }
 ```
@@ -1223,9 +1002,7 @@ The first implementation is Plaid (Transactions + Recurring Transactions). Trans
 
 | Path | Verification |
 |---|---|
-| `/webhooks/gmail` | Pub/Sub push OIDC token (audience + service account email) |
-| `/webhooks/graph` | Validation-token handshake; `clientState` match; then the job re-reads via delta (never trust the payload body) |
-| `/webhooks/ses-inbound`, `/webhooks/ses-events` | SNS message signature + topic ARN allowlist |
+| `/webhooks/ses-events` | SNS message signature + topic ARN allowlist |
 | `/webhooks/billing` | Provider signature |
 
 ---
@@ -1240,14 +1017,6 @@ The first implementation is Plaid (Transactions + Recurring Transactions). Trans
 | `notifications.dispatch` | Every minute | `SKIP LOCKED` batches of 100 | Per delivery: 1 m, 5 m, 30 m, 2 h |
 | `renewals.scan` | Daily 08:00 household local | Per household | 3× |
 | `tasks.auto_complete` | Events | Per task | 3× |
-| `email.discover` | Webhook; every 15 min fallback poll | Singleton per connection | 8× expo (provider limits) |
-| `email.watch.renew` | Daily | Per connection | 5×, then connection `error` + notify owner |
-| `email.backfill` | On connect | Singleton per connection | Resumable by page token |
-| `email.revoke` | After a disconnect or leave (sweep) | Singleton per connection | 8×, alert if the token is still held (never deletes an unrevoked token) |
-| `email.sweep`, `email.watch.sweep` | Every minute; daily 05:00 UTC | One run | Turn the marks the API leaves (push, disconnect, new connection) into the jobs above, because the API cannot enqueue (Q-105); the daily one renews every watch |
-| `email.process` (prefilter → fetch → redact → extract → validate → match → decide) | Per connection (new mail; the backfill goes through `ai.batch.submit` / `ai.batch.collect`) | Singleton key = connection id, messages one after another (a Microsoft refresh rotates the refresh token, Q-230); capped per household per day (`AI_EXTRACT_DAILY_CAP_PER_HOUSEHOLD`) | 5×; then the message in flight is `failed` |
-| `ai.batch.submit` / `ai.batch.collect` | Backfill | Per batch | Collect polls until `ended` |
-| `email.inbound` | SNS (forwarding) | Per S3 object | 5× |
 | `imports.process` | API call | Singleton per import | 3× |
 | `detection.recurring` | After import; weekly | Per household | 3× |
 | `proposals.expire` | Hourly | — | — |
@@ -1270,41 +1039,36 @@ Every job handler:
 | Threat | Control |
 |---|---|
 | Cross-household data access | Forced RLS on every table; per-request `SET LOCAL app.user_id`; CI cross-tenant tests; no service role in the API |
-| Stolen OAuth refresh tokens | KMS envelope encryption (a data key per connection, wrapped by a CMK); decrypt only in the worker; column grants; KMS key policy limited to the worker task role; CloudTrail alerts on unusual `Decrypt` volume |
-| Prompt injection via email | No tools on extraction; schema-only output; verbatim-evidence validation; rules decide; nothing is executed (§7.8.2) |
+| Stolen bank-connection tokens (P1) | KMS envelope encryption (a data key per connection, wrapped by a CMK); decrypt only in the worker; column grants; KMS key policy limited to the worker task role; CloudTrail alerts on unusual `Decrypt` volume |
 | Forged webhooks | Signature/OIDC verification; idempotency; re-read the source of truth |
-| Account takeover | Cognito MFA; step-up for email connect, export and delete; new-device sign-in email; session revocation on password change |
-| Malicious CSV / file upload | Size and type limits; parse in the worker only; formula-injection-safe export (prefix `=+-@` cells with `'`) |
-| Inbound spam to the forwarding address | Sender must be a member, else quarantine; SES spam and virus verdicts; per-address rate limit; rotate address |
-| Data leaks in logs | pino redaction of tokens, emails, amounts and descriptions; no request bodies logged; Sentry `beforeSend` scrubbing |
+| Account takeover | Cognito MFA; step-up for export and delete; new-device sign-in email; session revocation on password change |
+| Malicious CSV / file upload | Size and type limits; parse in the worker only; statement files are untrusted input (HARD_RULES 9); formula-injection-safe export (prefix `=+-@` cells with `'`) |
+| Data leaks in logs | pino redaction of tokens, email addresses, amounts and descriptions; no request bodies logged; Sentry `beforeSend` scrubbing |
 | Insider / support access | No standing production DB access; break-glass role with MFA, time-boxed and audited; support sees only what the user shares |
 | Supply chain | Lockfile, Renovate, `npm audit` / OSV in CI, pinned base images, SBOM per build |
 
 **Other controls:**
 - TLS 1.2+ everywhere, HSTS, strict CORS (web origin only), CSP on the web app.
 - AES-256 at rest (RDS, S3, backups) with KMS.
-- Annual penetration test, plus one before public launch. Google CASA covers the Gmail scope.
+- Annual penetration test, plus one before public launch.
 
 ---
 
-## 11. Compliance checklist (get advice from a US privacy/fintech lawyer before launch)
+## 11. Compliance checklist (design only; there are no real users. Get advice from a US privacy/fintech lawyer before any live use)
 
-- [ ] **Google API Services User Data Policy + Limited Use**: disclosure in the privacy policy, the in-product consent screen, and **CASA** assessment before leaving testing mode.
-- [ ] **Microsoft** publisher verification. Consent screen copy matches actual use.
 - [ ] **FTC Safeguards Rule (GLBA)**: personal finance tools can count as “financial institutions”. Treat it as applicable: written information security program, a named qualified individual, risk assessment, MFA, encryption, incident response plan, vendor oversight, and FTC breach notification (500+ consumers).
 - [ ] **State privacy laws** (CCPA/CPRA and others, depending on thresholds): notice at collection, access, delete and correct rights, no sale or sharing, sensitive data limits. **State breach notification** laws.
 - [ ] **CAN-SPAM** for any non-transactional email. **TCPA** if SMS is ever added (it isn’t planned).
 - [ ] **Terms:** not financial, tax or legal advice; MoneyPilot never moves money; estimates may be wrong; 18+ only.
 - [ ] **App store** privacy labels (mobile phase); account deletion inside the app (Apple requirement).
 - [ ] **Accessibility:** WCAG 2.2 AA (DESIGN_SPEC §8).
-- [ ] **AI:** disclose AI use and its sources in the UI (done in the design); document the model provider and its data handling in the privacy policy.
 - [ ] **Company and payments:** confirm the billing provider’s eligibility for your entity; sales tax / VAT handled by a merchant of record.
 
 ---
 
 ## 12. Observability and service levels
 
-- **Tracing:** OpenTelemetry auto-instrumentation (HTTP, pg, AWS SDK, Anthropic SDK spans), with trace IDs passed into jobs.
+- **Tracing:** OpenTelemetry auto-instrumentation (HTTP, pg and AWS SDK spans), with trace IDs passed into jobs.
 - **Logs:** pino JSON with a redaction list, shipped to the log backend. **Errors:** Sentry (web, api, worker).
 - **Key metrics and alerts:**
 
@@ -1314,13 +1078,10 @@ Every job handler:
 | `GET /plan` latency | p95 < 300 ms |
 | Reminder on-time delivery | 99% sent within 10 min of `send_at`; alert on queue lag > 10 min |
 | Reminder duplicates | 0 (unique key) |
-| Email new-mail latency | p95 < 15 min from arrival to review queue |
-| Watch/subscription health | Alert if any connection’s watch expires within 24 h |
-| Extraction quality | Auto-apply undo rate < 2%; review edit rate tracked per field |
-| AI | Cost per household per day; refusal and invalid-output rate; cache-hit ratio |
+| Detection | Sample statements in `design/fixtures/csv/` (`packages/detection/src/samples.test.ts`), Indian and US layouts, price-change and transfer cases | Vitest |
 | Jobs | Dead-letter count > 0 → page |
 
-- **Product metrics** (PostHog; no amounts, merchants or names in events): activation (both partners joined, ≥ 5 items, overview confirmed within 7 days), payday-habit opens, automation rate (§DESIGN feature plan), paid conversion, 30-day retention.
+- **Product metrics** (PostHog; no amounts, merchants or names in events): activation (both partners joined, ≥ 5 items, overview confirmed within 7 days), payday-habit opens, share of items found from statements, paid conversion, 30-day retention.
 
 ---
 
@@ -1331,28 +1092,15 @@ Every job handler:
 | Engine | Golden fixture (all `expected` + `scenarios`), property tests, DST cases | Vitest + fast-check |
 | DB | Migrations up/down on an empty DB and on a copy of staging; **RLS cross-tenant tests for every table** | Testcontainers Postgres |
 | API | Route tests per endpoint (auth, validation, entitlement, idempotency, `If-Match` conflicts); OpenAPI contract test vs generated client | Vitest + Supertest |
+| Detection | Sample statements in `design/fixtures/csv/` (`packages/detection/src/samples.test.ts`), Indian and US layouts, price-change and transfer cases | Vitest |
 | Jobs | Idempotency (run twice → same state), retry behavior, scheduling at DST boundaries | pg-boss in test mode |
-| Email | Recorded Gmail/Graph fixtures; MIME and PDF corpus; prefilter precision/recall; **injection corpus** | Fake provider servers |
-| AI | Offline eval set with gates (§7.9); prompt or schema change → eval run in CI (budget-capped) | Custom runner |
 | E2E | Seed fixture → web flows: overview values, mark paid, confirm review item, approve proposal | Playwright |
-| Load | 10k households, a 13-month backfill burst, reminder storm on the 1st of the month | k6 |
+| Load | 10k households, a burst of large statement imports, reminder storm on the 1st of the month | k6 |
 | Security | SAST, dependency scan, DAST on staging, pre-launch pen test | Semgrep, OSV, ZAP |
 
 ---
 
-## 14. Cost model (estimates; verify with real usage logs)
-
-**AI** (Claude API list prices: `claude-opus-5-5` $4 / $20 per million input / output tokens; cached reads $0.20; Batch API 50% off). Assumptions:
-- Extraction: ~2,000 uncached input tokens and ~400 output tokens per email at low effort.
-- About 40 emails per household per month pass the prefilter.
-- Backfill: ~300 candidate emails.
-
-| Item | Per household | Notes |
-|---|---|---|
-| Ongoing extraction | ~40 × $0.016 ≈ **$0.64 / month** | 2,000 × $4/M + 400 × $20/M ≈ $0.016 per email |
-| One-time 13-month backfill (Batch) | ~300 × $0.008 ≈ **$2.40 once** | Absorbed as acquisition cost |
-| Explain (P1) | ≈ **$0.10–0.20 / month** | Only when decisions change; cached per snapshot |
-| Ask (P1, Premium) | ≈ **$0.50 / month** at 10 questions | Gate by plan + rate limit |
+## 14. Cost model (estimates)
 
 **Infrastructure:**
 
@@ -1361,46 +1109,13 @@ Every job handler:
 | Fixed baseline | ≈ **$300–450 / month** | RDS Multi-AZ small, 2 Fargate services, NAT, ALB, S3/SES/KMS, Vercel Pro, observability free tiers; approximate list prices, verify |
 | Marginal cost per household | **< $0.10** | |
 
-**Unit economics check:**
-- The PRD assumed $0.75 per Plus household per month for infrastructure + AI.
-- With Opus 5.5 everywhere, steady state is about **$0.75–$0.90**, plus $2.40 once.
-- Levers, in order:
-  1. Tighter prefilter (watched senders first).
-  2. Deterministic parsing for repeat senders once a template is confirmed.
-  3. Prompt caching.
-  4. Batch for anything that isn’t urgent.
-  5. A per-route model choice after evals (§17, your decision).
-- **Google CASA:** an annual cost. Get quotes from authorized assessors and budget it before public launch.
+**Unit economics check:** with no per-household usage cost beyond storage and notification email, steady state stays near the marginal figure above. These are estimates for a design that has no real users.
 
 ---
 
 ## 15. Delivery plan
 
-**Team assumption:** 2 senior full-stack engineers (E1 = platform/data, E2 = product/API), plus a part-time designer. With one engineer, double the build phases.
-
-### Days 1–30 (during validation): pre-work only, no product backend
-- [ ] Register the domain; set up a Google Cloud project, OAuth consent screen, **start Gmail verification**; Microsoft app registration and publisher verification.
-- [ ] Request SES production access; set up SPF/DKIM/DMARC on the mail subdomain.
-- [ ] Decide auth provider, billing provider and hosting (§17). Write ADRs.
-- [ ] Draft the privacy policy and terms (needed for Google verification).
-- [ ] Build the email eval corpus (synthetic plus consented samples) and test the extraction prompt offline.
-
-### Days 31–60: MVP build (four sprints)
-
-| Sprint | E1 (platform / data) | E2 (product / API) | Exit criteria |
-|---|---|---|---|
-| **S1 · Days 31–37** | Monorepo, CDK infra (dev/staging), RDS, roles + RLS helpers, CI/CD, observability | Cognito integration, `/me`, households, invites, members; items CRUD + schedules; occurrences materializer | Two users in one household see the same items; cross-tenant RLS tests pass |
-| **S2 · Days 38–44** | `packages/engine` (rules 1–11, 16, 17) with golden + property tests; `calc_snapshots`; plan recompute job | `GET /plan`, what-if, calendar, renewals summary, bills averages; CSV import + mapping + recurring detection → review queue | Every fixture `expected` value served by the API matches |
-| **S3 · Days 45–51** | Email: forwarding (SES inbound), Gmail (test mode) + Outlook connect, discover/backfill, prefilter, redact, extraction (structured output), validation, match, auto-apply + undo; KMS token encryption | Review queue API; reminders planner + dispatcher + SES events; notifications API; tasks + auto-complete | A pilot inbox produces correct review items; reminders arrive once, on time, in local time |
-| **S4 · Days 52–60** | Privacy: export, leave, delete (scheduled), retention purge, audit log; security hardening, rate limits, pen-test-lite; load test | Goals + proposals + approvals; shortfall options; billing adapter + webhooks + entitlements; summary endpoint; seed pilot | 20–30 pilot households onboarded; DESIGN_SPEC §9 checklist passes on all MVP screens |
-
-### Days 61–90: beta and P1 (evidence-gated)
-- Paid plans live; measure conversion and 30-day retention.
-- Explain (AI text for “Decide this week”) behind a flag, with the number validator.
-- Ask MoneyPilot (Premium test) with engine tools and validators.
-- Realtime SSE invalidation; push groundwork for mobile (FCM).
-- Complete CASA → move Gmail out of testing mode.
-- Plaid evaluation in staging: coverage, cost per household, recurring-streams quality vs our detection. **Go / no-go at Day 90.**
+Delivery is by work packages on synthetic data. Each package has owned paths and checkable acceptance criteria, CI fitness checks are the contract, and a person approves at gates G1–G4 (ADR-014). There is no pilot and no beta, and there are no real users.
 
 ---
 
@@ -1408,24 +1123,20 @@ Every job handler:
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Google verification or CASA takes longer than planned | Gmail limited to 100 test users | Start week 1; forwarding + Outlook work meanwhile; the pilot fits within 100 users |
-| Extraction errors erode trust | Wrong numbers on the overview | Evidence-quote validation, conservative auto-apply, 30-day undo, edit-rate monitoring |
-| Users won’t grant email access | Low automation rate | Forwarding (low trust) and CSV paths; measure the connect rate; bank connection (P1) |
 | Partner edit conflicts | Lost updates | `If-Match` versioning, proposals for shared-impact changes, activity log |
 | Reminder misfires (timezone, DST, duplicates) | Missed bills | Unique dedupe key, local-time scheduling with Temporal, DST tests, delivery tracking |
-| AI cost overrun | Margin | Prefilter, Batch API, caching, per-route model decision after evals, per-household cost alerts |
-| Regulatory exposure (FTC Safeguards, state laws) | Fines, trust | Treat the Safeguards Rule as applicable from day 1; counsel review before beta |
-| Payment provider eligibility from India | Can’t charge | Merchant of record, or a compliant entity; decide in Days 1–30 |
+| Regulatory exposure (FTC Safeguards, state laws) | Fines, trust | Treat the Safeguards Rule as applicable from day 1; counsel review before any live use |
+| Payment provider eligibility from India | Can’t charge | Merchant of record, or a compliant entity; decide before any live use |
 
 ---
 
 ## 17. Decisions needed from you
 
-1. **Hosting:** AWS as planned (stronger security story, KMS), or a leaner pilot on a managed Postgres (Neon or Supabase) + Render/Fly, then migrating? Recommendation: AWS from the start, because tokens and KMS matter.
+1. **Hosting:** AWS as planned (stronger security story, KMS), or a leaner start on a managed Postgres (Neon or Supabase) + Render/Fly, then migrating? ADR-020 chose Supabase for now.
 2. **Auth provider:** decided: AWS Cognito (ADR-017, owner, 2026-10-28).
 3. **Billing provider** for an India-based company: a merchant of record (Paddle or Lemon Squeezy) vs a Stripe account through an eligible entity.
-4. **AI model per route:** this plan uses `claude-opus-5-5` everywhere (~$0.64/month/household for extraction). Once the eval set exists, you can decide whether a cheaper model such as `claude-haiku-5-5` meets the extraction quality gates. That is your cost-versus-quality call; the code makes it a one-line config per route.
-5. **Free vs Plus:** whether partner sharing and Gmail/Outlook connection are free (affects activation) or Plus (affects conversion).
-6. **Retention periods** in §7.11 (13 months for transactions and email metadata; 90 days for Ask).
+4. Removed (ADR-023).
+5. **Free vs Plus:** whether partner sharing is free (affects activation) or Plus (affects conversion).
+6. **Retention periods** in §7.11 (13 months for transactions).
 7. **Team size and dates:** the 30-day MVP build assumes two senior engineers.
-8. **Product name and domain:** needed before Google verification, because the OAuth consent screen shows the app name and domain.
+8. **Product name and domain:** needed before any live deployment.

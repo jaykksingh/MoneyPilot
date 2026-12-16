@@ -3,7 +3,7 @@
 // The CSV import flow as one hook: choose a file, upload and process it (WP-16 contract), map its columns when
 // we could not guess them, then pick which found items to keep. Detections are review items with `source = csv`
 // in the normal queue (Q-142, Q-174); "confirm" confirms the chosen ones through the review endpoint.
-// Used by the Email & imports dialog and by the setup flow.
+// Used by the Imports dialog and by the setup flow.
 import { IMPORT_MAX_BYTES } from "@mp/contracts";
 import { useMemo, useRef, useState } from "react";
 import {

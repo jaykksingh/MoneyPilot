@@ -392,7 +392,6 @@ describe("app_record_delivery_event (SES events)", () => {
       id: hid,
       name: "Bounce household",
       timezone: "America/New_York",
-      forwardingToken: `bounce-${hid.slice(0, 8)}`,
     });
     await api.withHouseholdTx({ userId: user.id, householdId: hid }, (tx) =>
       tx.execute(sql`insert into notifications (id, household_id, user_id, kind, dedupe_key, title, body, send_at)
@@ -501,7 +500,6 @@ describe("app_record_delivery_event (SES events)", () => {
       id: hid,
       name: "Future",
       timezone: "America/New_York",
-      forwardingToken: `future-${hid.slice(0, 8)}`,
     });
     await worker.withJobTx(hid, (tx) =>
       tx.execute(sql`insert into notifications (household_id, user_id, kind, dedupe_key, title, body, send_at)
@@ -520,7 +518,6 @@ describe("app_sync_auth_user and email suppression (Q-133)", () => {
       id: hid,
       name: "Resync household",
       timezone: "America/New_York",
-      forwardingToken: `resync-${hid.slice(0, 8)}`,
     });
     const nid = randomUUID();
     const provider = `ses-${randomUUID()}`;

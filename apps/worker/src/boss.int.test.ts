@@ -62,7 +62,6 @@ beforeAll(async () => {
     id: secondHousehold,
     name: "Second household",
     timezone: "America/Chicago",
-    forwardingToken: "second-sweep",
   });
   // pg-boss creates its own schema, which mp_worker cannot: it connects as the superuser here.
   jobs = await startJobs({

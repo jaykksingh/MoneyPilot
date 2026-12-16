@@ -26,7 +26,7 @@ export const WithError: Story = {
   args: { label: "Amount", money: true, defaultValue: "15o.00", error: "Enter an amount like 151.37" },
 };
 export const Disabled: Story = {
-  args: { label: "Forwarding address", defaultValue: "rivera-7k2@in.moneypilot.app", disabled: true },
+  args: { label: "Household name", defaultValue: "The Rivera household", disabled: true },
 };
 
 export const Select: Story = {

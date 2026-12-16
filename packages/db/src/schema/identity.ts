@@ -38,7 +38,6 @@ export const households = pgTable("households", {
   plan: text("plan", { enum: ["free", "family_plus"] })
     .notNull()
     .default("free"),
-  forwardingToken: text("forwarding_token").notNull().unique(),
   createdBy: uuid("created_by")
     .notNull()
     .references(() => users.id),

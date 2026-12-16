@@ -12,10 +12,8 @@ import {
 import type { ApiDb } from "../../src/tx";
 import { seedBillingWorld, type BillingWorldRows } from "./billing-world";
 import { seedItemsWorld, type ItemsWorldRows } from "./items-world";
-import { seedEmailWorld, type EmailWorldRows } from "./email-world";
 import { seedImportsWorld, type ImportsWorldRows } from "./imports-world";
 import { seedNotifyWorld, type NotifyWorldRows } from "./notify-world";
-import { seedPipelineWorld, type PipelineWorldRows } from "./pipeline-world";
 import { seedReviewWorld, type ReviewWorldRows } from "./review-world";
 
 export interface TestHousehold {
@@ -35,9 +33,7 @@ export interface TestHousehold {
   /** One row in every WP-15 table. */
   notify: NotifyWorldRows;
   /** One row in every WP-21 household table. */
-  email: EmailWorldRows;
   /** One row in every WP-22 household table. */
-  pipeline: PipelineWorldRows;
 }
 
 export interface World {
@@ -70,7 +66,6 @@ export async function buildHousehold(db: ApiDb, label: string): Promise<TestHous
     id,
     name: `Household ${label}`,
     timezone: "America/New_York",
-    forwardingToken: `${label}-${id.slice(0, 8)}`,
   });
   const invite = await inviteMember(db, creator, id, partner.email);
   await acceptInvite(db, partner, invite.token);
@@ -83,9 +78,7 @@ export async function buildHousehold(db: ApiDb, label: string): Promise<TestHous
   const billing = await seedBillingWorld(db, id);
   const imports = await seedImportsWorld(db, household);
   const notify = await seedNotifyWorld(db, household);
-  const email = await seedEmailWorld(db, household);
-  const pipeline = await seedPipelineWorld(id);
-  return { ...household, items, review, billing, imports, notify, email, pipeline };
+  return { ...household, items, review, billing, imports, notify };
 }
 
 export async function buildWorld(db: ApiDb): Promise<World> {

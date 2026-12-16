@@ -1,6 +1,6 @@
-# MoneyPilot AI
+# MoneyPilot
 
-A household financial planning assistant for US couples and families.
+A household bill-planning app for couples and families. It also targets India, with INR households and UPI and Indian bank statement formats.
 
 MoneyPilot shows a household what is coming before the next payday, how much is safe to spend, who owns each bill, and what needs a decision this week. Two partners share one household: each sees the same plan, confirms bills, and approves changes.
 
@@ -12,21 +12,20 @@ MoneyPilot shows a household what is coming before the next payday, how much is 
 - **Calendar:** bills, income and paydays on one household calendar.
 - **Bills and renewals:** recurring bills and subscriptions, each with an owner (partner A, partner B or both), plus price-change and renewal flags.
 - **Goals, proposals and tasks:** shared savings goals, what-if proposals, and a weekly list of decisions.
-- **Email capture:** read-only Gmail and Outlook connections (or forwarding) that find bill, renewal and receipt emails and turn them into suggested updates in a review queue, with undo.
-- **CSV import:** upload a bank statement to detect recurring payments.
+- **CSV import:** upload a bank statement. `packages/detection` finds the recurring payments, and every finding waits in a review queue until a person confirms, edits or ignores it. Nothing applies by itself. CSV statements are the only way data comes in besides typing it by hand.
 - **Reminders:** email reminders before bills are due.
 
-### Rules calculate, AI explains
+Sample statements are in [`design/fixtures/csv`](design/fixtures/csv), described in [`design/fixtures/csv/README.md`](design/fixtures/csv/README.md).
 
-Every number on screen comes from a deterministic planning engine ([`packages/engine`](packages/engine)), checked against a golden sample household ([`design/fixtures/rivera-household.json`](design/fixtures/rivera-household.json)). Claude is used to pull structured data out of bill emails and, later, to explain results in plain language. AI never calculates or invents an amount or a date, and email content never reaches a model that has tools.
+### Rules calculate every number
+
+Every number on screen comes from a deterministic planning engine ([`packages/engine`](packages/engine)), checked against a golden sample household ([`design/fixtures/rivera-household.json`](design/fixtures/rivera-household.json)). Categories come from written rules in `packages/detection`. No text is produced for the user by anything but fixed templates. The hard rules for the code are in [`docs/HARD_RULES.md`](docs/HARD_RULES.md).
 
 ## Status
 
-Early development; not yet open to users. Most of the MVP is built: the planning engine, database, API, web UI, CSV import, reminders, billing adapter, Gmail and Outlook connectors (tested against fakes so far), and the email processing pipeline. The pipeline extracts bill details from email, checks each field against the message, and sends suggested changes to the review queue. Automatic applying of changes stays off until it has been checked against real messages. The project is now moving from mock data to a real Supabase project.
+Early development; not open to users. The project runs on synthetic households only: the golden Rivera household and a generated Sharma household. There are no real users and no real user data.
 
-Still to do for the MVP: the forwarding channel, privacy operations (export, delete, retention) and production hardening. Planned after the MVP: AI explanations, "Ask MoneyPilot", realtime updates, a React Native mobile app, and bank connections through Plaid.
-
-Progress is tracked in [`docs/agents/WORK_PLAN.md`](docs/agents/WORK_PLAN.md).
+Built so far: the planning engine, database, API, web UI, CSV import with a review queue, reminders and a billing adapter. Email capture was removed (see ADR-023 in [`docs/architecture/DECISIONS.md`](docs/architecture/DECISIONS.md)). Still to do: privacy operations (export, delete, retention) and production hardening. Planned later: realtime updates, a React Native mobile app, and bank connections through Plaid.
 
 ## Tech stack
 
@@ -39,8 +38,7 @@ Progress is tracked in [`docs/agents/WORK_PLAN.md`](docs/agents/WORK_PLAN.md).
 | Jobs | pg-boss worker with cron |
 | Database | PostgreSQL with forced row-level security per household, Drizzle, SQL migrations |
 | Auth, storage | Supabase Auth and Storage, reached only through our API |
-| AI | Anthropic Claude (`@anthropic-ai/sdk`), versioned prompts and evals |
-| Email | Gmail API, Microsoft Graph, Amazon SES |
+| Notification email | Amazon SES (reminders, invites, sign-in codes) |
 | Testing | Vitest, Testcontainers, Playwright, visual and accessibility checks |
 
 ## Repository layout
@@ -54,13 +52,11 @@ packages/db            Schema, migrations, RLS policies, seed data
 packages/contracts     Zod schemas, OpenAPI and the typed client
 packages/ui            Web components built on the design tokens
 packages/format        Money and date formatting
-packages/email         Gmail, Outlook and forwarding adapters, redaction, prefilter
-packages/ai            Claude client, prompts, output schemas, evals
-packages/detection     CSV parsing and recurring-payment detection
-packages/review-rules  Auto-apply policy for suggested changes
+packages/detection     CSV parsing, column mapping, categories and recurring-payment detection
+packages/review-rules  Turns a confirmed finding into an item change
 packages/notify        Email and push rendering and delivery
 packages/billing       Billing adapter and entitlements
-packages/crypto        Envelope encryption for OAuth tokens
+packages/crypto        Envelope encryption for bank-connection tokens
 packages/observability Logging and tracing with PII redaction
 design/                Design tokens and the golden fixture
 docs/                  Specs, architecture, decisions and runbooks
@@ -103,7 +99,7 @@ pnpm contracts:gen    # regenerate the OpenAPI spec and typed client
 
 - Every household-owned table uses forced row-level security, and CI runs cross-household isolation tests.
 - Money is stored as integer cents; bill dates are household-local calendar dates.
-- Email bodies, full account numbers and plaintext OAuth tokens are never stored. OAuth tokens are envelope-encrypted, and only the worker can decrypt them.
+- Full account numbers and plaintext tokens are never stored. Tokens are envelope-encrypted, and only the worker can decrypt them.
 - Logs go through a shared logger that redacts personal data and amounts.
 
 ## Documentation
@@ -111,9 +107,11 @@ pnpm contracts:gen    # regenerate the OpenAPI spec and typed client
 | Document | Covers |
 |---|---|
 | [`docs/DESIGN_SPEC.md`](docs/DESIGN_SPEC.md) | Screens, components, calculation rules, content and accessibility |
-| [`docs/BACKEND_PLAN.md`](docs/BACKEND_PLAN.md) | Schema, API, jobs, email pipeline, AI and security |
+| [`docs/BACKEND_PLAN.md`](docs/BACKEND_PLAN.md) | Schema, API, jobs, CSV import and security |
 | [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) | System context, containers, flows and module boundaries |
 | [`docs/architecture/DECISIONS.md`](docs/architecture/DECISIONS.md) | Architecture decision records |
+| [`docs/HARD_RULES.md`](docs/HARD_RULES.md) | Hard rules for the code |
+| [`design/fixtures/csv/README.md`](design/fixtures/csv/README.md) | Sample bank statements |
 
 ## License
 

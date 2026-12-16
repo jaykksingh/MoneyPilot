@@ -1,6 +1,6 @@
 // Review queue and applied changes (WP-14; BACKEND_PLAN §5.2, §7.8.2, §8.2, §8.3).
-// A partner sees extracted items (fields and evidence quotes from the redacted text), never the emails: nothing
-// here carries a message body (hard rule 7). The worker writes the same `ExtractedFields` shape.
+// A partner sees the fields found in a statement and short evidence quotes, never the raw file (hard rule 7).
+// The worker writes the same `ExtractedFields` shape.
 import { z } from "zod";
 import { Cents, IsoDate, PAGE_LIMIT_DEFAULT, PAGE_LIMIT_MAX, Timestamp, Uuid } from "../common";
 import { ITEM_CATEGORIES, ProviderDomain } from "../items";
@@ -64,8 +64,8 @@ const extractedShape = {
     .regex(/^[0-9A-Za-z]{1,4}$/, "Last 4 characters only")
     .nullable(),
   /**
-   * The provider's mail domain for matching future messages. The pipeline writes null: it is set only when a
-   * person confirms it in the edit body (the sender domain is shown on the card), never copied automatically.
+   * The provider's web domain, kept on the item. Detection writes null: it is set only when a person enters it
+   * in the edit body, never copied automatically.
    */
   providerDomain: ProviderDomain.nullable(),
 };
@@ -82,20 +82,10 @@ export const EvidenceQuote = z
   .meta({ id: "EvidenceQuote" });
 export type EvidenceQuote = z.infer<typeof EvidenceQuote>;
 
-export const REVIEW_SOURCES = ["email", "csv"] as const;
+export const REVIEW_SOURCES = ["csv"] as const;
 export const MATCH_TYPES = ["new", "update", "decision", "duplicate"] as const;
 export const REVIEW_STATES = ["queued", "auto_applied", "confirmed", "edited", "ignored", "expired"] as const;
 export type ReviewState = (typeof REVIEW_STATES)[number];
-
-/** Where the item came from: the sender domain and subject, kept only because an item was extracted. */
-export const ReviewMessage = z
-  .object({
-    fromDomain: z.string().max(253),
-    subject: z.string().max(300).nullable(),
-    receivedAt: Timestamp,
-  })
-  .meta({ id: "ReviewMessage" });
-export type ReviewMessage = z.infer<typeof ReviewMessage>;
 
 export const ReviewEffect = z
   .object({
@@ -113,7 +103,6 @@ export const ReviewItem = z
     state: z.enum(REVIEW_STATES),
     matchType: z.enum(MATCH_TYPES),
     matchItemId: Uuid.nullable(),
-    message: ReviewMessage.nullable(),
     fields: ExtractedFields,
     evidence: z.array(EvidenceQuote),
     /** True after an edit: the quotes describe the original extraction, not the corrected values. */
@@ -148,7 +137,7 @@ export const EditReviewItem = z
 export type EditReviewItem = z.infer<typeof EditReviewItem>;
 
 // ===== Applied changes =====
-export const APPLIED_ORIGINS = ["email", "csv", "proposal", "user", "engine"] as const;
+export const APPLIED_ORIGINS = ["csv", "proposal", "user", "engine"] as const;
 
 export const AppliedChange = z
   .object({
@@ -196,37 +185,9 @@ export type ReviewDecision = z.infer<typeof ReviewDecision>;
 /** How long a change can be undone (BACKEND_PLAN §7.8.2). */
 export const UNDO_WINDOW_DAYS = 30;
 
-// ===== Sender rules (BACKEND_PLAN §8.2) =====
-export const SENDER_RULES = ["watch", "ignore"] as const;
-
-/** A household's watch/ignore rule. The global seed list is not editable through the API. */
-export const SenderRule = z
-  .object({
-    id: Uuid,
-    domain: ProviderDomain,
-    rule: z.enum(SENDER_RULES),
-    categoryHint: z.enum(ITEM_CATEGORIES).nullable(),
-    createdBy: Uuid.nullable(),
-  })
-  .meta({ id: "SenderRule" });
-export type SenderRule = z.infer<typeof SenderRule>;
-
-/** `POST …/sender-rules`: creates the rule, or changes the rule of an existing domain. */
-export const PutSenderRule = z
-  .object({
-    domain: ProviderDomain,
-    rule: z.enum(SENDER_RULES),
-    categoryHint: z.enum(ITEM_CATEGORIES).nullish(),
-  })
-  .strict()
-  .meta({ id: "PutSenderRule" });
-export type PutSenderRule = z.infer<typeof PutSenderRule>;
-
-export const SenderRuleList = z.object({ data: z.array(SenderRule) }).meta({ id: "SenderRuleList" });
-
 // ===== Automation stats (Q-172) =====
 /**
- * The share of active recurring items found automatically (email or CSV) rather than typed by hand.
+ * The share of active recurring items found automatically (from a CSV statement) rather than typed by hand.
  * `percent` is a whole number, rounded half up, and 0 when the household has no items.
  */
 export const AutomationStats = z

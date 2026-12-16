@@ -1,4 +1,4 @@
-// Stylelint for UI CSS (WP-10, ARCHITECTURE §8, CLAUDE.md hard rule 6): packages/ui and apps/web.
+// Stylelint for UI CSS (WP-10, ARCHITECTURE §8, HARD_RULES.md rule 6): packages/ui and apps/web.
 // Mirrors the ESLint token rule for CSS files. Tokens are required for color, type, spacing,
 // radius, shadow and motion timing. Component dimensions DESIGN_SPEC §4 gives in px but has no
 // token for (switch track 52×32, calendar cell min-height 112, 1 px borders) may use px on

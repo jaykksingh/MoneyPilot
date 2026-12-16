@@ -1,14 +1,13 @@
 "use client";
 
-// Data hooks for Email & imports and the setup flow (WP-23).
+// Data hooks for Imports and the setup flow (WP-23).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 import { Temporal } from "@js-temporal/polyfill";
 import { useAuth } from "../auth/AuthProvider";
-import { useStepUp } from "../auth/StepUp";
 import { MOCK_MODE } from "../config";
 import { uploadUrl } from "../safe-urls";
-import { ApiError, getJson, newIdempotencyKey, sendJson } from "./client";
+import { ApiError, getJson, sendJson } from "./client";
 import { useActiveHousehold, usePlan, useSummary } from "./hooks";
 import type {
   AppliedChange,
@@ -17,15 +16,11 @@ import type {
   CreatedImport,
   CsvImportSummary,
   EditFields,
-  EmailConnection,
-  ForwardingInfo,
   Import,
   ImportUpload,
   Page,
   ReviewDecision,
   ReviewItem,
-  SenderRule,
-  StartConnectionResponse,
 } from "./imports-types";
 
 function required<T>(value: T | null): T {
@@ -136,107 +131,6 @@ export function useUndo(): UseMutationResult<AppliedChange, Error, string> {
   });
 }
 
-export function useSenderRules(enabled: boolean): UseQueryResult<SenderRule[]> {
-  const { getToken, hid, enabled: ready } = useHousehold();
-  return useQuery({
-    queryKey: ["sender-rules", hid],
-    enabled: ready && enabled,
-    queryFn: async () =>
-      (await getJson<{ data: SenderRule[] }>(`/v1/households/${hid}/sender-rules`, getToken)).data,
-  });
-}
-
-export function useSetSenderRule(): UseMutationResult<
-  SenderRule,
-  Error,
-  { domain: string; rule: SenderRule["rule"] }
-> {
-  const { getToken, hid } = useHousehold();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (body) =>
-      required(await sendJson<SenderRule>("POST", `/v1/households/${hid}/sender-rules`, getToken, body)),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["sender-rules", hid] }),
-  });
-}
-
-export function useConnections(): UseQueryResult<EmailConnection[]> {
-  const { getToken, hid, enabled } = useHousehold();
-  return useQuery({
-    queryKey: ["email-connections", hid],
-    enabled,
-    queryFn: async () =>
-      (await getJson<{ data: EmailConnection[] }>(`/v1/households/${hid}/email-connections`, getToken)).data,
-  });
-}
-
-/** `POST /email-connections/:provider/start` → `{ authUrl }`; the caller sends the browser there. */
-export function useStartConnection(): UseMutationResult<
-  StartConnectionResponse,
-  Error,
-  { provider: "gmail" | "outlook"; returnTo: "/imports" | "/setup" }
-> {
-  const { getToken } = useHousehold();
-  const withStepUp = useStepUp();
-  return useMutation({
-    mutationFn: async ({ provider, returnTo }) => {
-      const key = newIdempotencyKey();
-      return required(
-        await withStepUp(() =>
-          sendJson<StartConnectionResponse>(
-            "POST",
-            `/v1/email-connections/${provider}/start`,
-            getToken,
-            { returnTo },
-            undefined,
-            { idempotencyKey: key },
-          ),
-        ),
-      );
-    },
-  });
-}
-
-export function useConnectionAction(): UseMutationResult<
-  unknown,
-  Error,
-  { id: string; action: "pause" | "resume" | "disconnect" }
-> {
-  const { getToken, hid } = useHousehold();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, action }) =>
-      action === "disconnect"
-        ? sendJson("DELETE", `/v1/email-connections/${id}`, getToken)
-        : sendJson("POST", `/v1/email-connections/${id}/${action}`, getToken),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["email-connections", hid] });
-      void queryClient.invalidateQueries({ queryKey: ["summary", hid] });
-    },
-  });
-}
-
-export function useForwarding(): UseQueryResult<ForwardingInfo> {
-  const { getToken, hid, enabled } = useHousehold();
-  return useQuery({
-    queryKey: ["forwarding", hid],
-    enabled,
-    queryFn: () => getJson<ForwardingInfo>(`/v1/households/${hid}/forwarding-address`, getToken),
-  });
-}
-
-export function useRotateForwarding(): UseMutationResult<ForwardingInfo, Error, void> {
-  const { getToken, hid } = useHousehold();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async () =>
-      required(
-        await sendJson<ForwardingInfo>("POST", `/v1/households/${hid}/forwarding-address/rotate`, getToken),
-      ),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["forwarding", hid] }),
-  });
-}
-
 export function useAutomationStats(): UseQueryResult<AutomationStats> {
   const { getToken, hid, enabled } = useHousehold();
   return useQuery({
@@ -246,11 +140,7 @@ export function useAutomationStats(): UseQueryResult<AutomationStats> {
   });
 }
 
-export function useRemindMember(): UseMutationResult<
-  unknown,
-  Error,
-  { userId: string; about: "connect_email" | "two_step" }
-> {
+export function useRemindMember(): UseMutationResult<unknown, Error, { userId: string; about: "two_step" }> {
   const { getToken, hid } = useHousehold();
   return useMutation({
     mutationFn: ({ userId, about }) =>

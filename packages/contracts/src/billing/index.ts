@@ -9,7 +9,6 @@ export const ENTITLEMENT_FEATURES = [
   "partnerSharing",
   "goals",
   "reminders",
-  "emailConnections",
   "renewalAlerts",
   "unlimitedItems",
 ] as const;

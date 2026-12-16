@@ -24,7 +24,7 @@ function renewal(r: Partial<RenewalInput>): RenewalInput {
     every: { unit: "month", n: 12 },
     renewsOn: "2027-01-01",
     autoRenews: "yes",
-    sources: ["email"],
+    sources: ["csv"],
     ...r,
   };
 }
@@ -64,7 +64,7 @@ describe("renewal list", () => {
       every: { unit: "month", n: 1 },
       previousAmountCents: 1999,
       priceChangedOn: "2026-09-28",
-      sources: ["email"],
+      sources: ["csv"],
     });
   });
 

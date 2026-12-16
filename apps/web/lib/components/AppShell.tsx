@@ -56,7 +56,7 @@ function groups(pathname: string, tasksDue: number, reviewQueue: number): NavGro
         { href: "/ask", label: "Ask MoneyPilot", icon: MessageCircle, current: current("/ask") },
         {
           href: "/imports",
-          label: "Email & imports",
+          label: "Imports",
           icon: Mail,
           current: current("/imports"),
           count: reviewQueue,
@@ -125,10 +125,10 @@ function ContextCard({ pathname }: { pathname: string }) {
     return (
       <div className={styles.sources}>
         <p className={styles.sourcesTitle}>Data sources</p>
-        <p className={styles.sourcesText}>CSV import and the Gmail connection. Bank connection: off.</p>
+        <p className={styles.sourcesText}>Bank statement CSV import. Bank connection: off.</p>
         {queued > 0 && (
           <Link href="/imports" className={styles.sourcesLink}>
-            {`Review ${queued} items found in email`}
+            {`Review ${queued} items found in statements`}
           </Link>
         )}
       </div>
@@ -157,8 +157,8 @@ function ContextCard({ pathname }: { pathname: string }) {
         <p className={styles.sourcesTitle}>Found automatically</p>
         <p className={styles.sourcesText}>
           {found === count
-            ? `All ${count} came from your email or bank CSV. None were typed by hand.`
-            : `${found} of ${count} came from your email or bank CSV. The rest were typed by hand.`}
+            ? `All ${count} came from your bank CSV. None were typed by hand.`
+            : `${found} of ${count} came from your bank CSV. The rest were typed by hand.`}
         </p>
       </div>
     );

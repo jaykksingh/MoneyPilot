@@ -7,7 +7,6 @@ import { acceptInvite, createHousehold, ensureUser, inviteMember } from "@mp/db/
 import type { ExtractedFields } from "@mp/contracts";
 import { key } from "../../auth/testing/app";
 import { expectProblem } from "../../lib/testing";
-import { hasPriorDecidedFromSender } from "./repo";
 import { createReviewTestApi, type ReviewTestApi } from "./testing";
 
 let t: ReviewTestApi;
@@ -17,7 +16,6 @@ let samId: string;
 let jordanId: string;
 let sam: Record<string, string>;
 let jordan: Record<string, string>;
-let stranger: { id: string; headers: Record<string, string> };
 const NOW = "2026-11-03T16:00:00Z";
 const base = () => `/v1/households/${householdId}`;
 
@@ -36,14 +34,12 @@ beforeAll(async () => {
     id: householdId,
     name: "Review fix household",
     timezone: "America/New_York",
-    forwardingToken: `fix-${householdId.slice(0, 8)}`,
   });
   await acceptInvite(t.db, partner, (await inviteMember(t.db, creator, householdId, partner.email)).token);
   samId = creator.id;
   jordanId = partner.id;
   sam = await t.as(creator.authSubject, { claims: { email: creator.email } });
   jordan = await t.as(partner.authSubject, { claims: { email: partner.email } });
-  stranger = await t.signUp("stranger");
 }, 180_000);
 
 afterAll(async () => {
@@ -107,18 +103,15 @@ async function queue(opts: {
   matchType?: "new" | "update" | "decision" | "duplicate";
   fields?: ExtractedFields;
   rawFields?: unknown;
-  fromDomain?: string;
-  subject?: string;
-  source?: "email" | "csv";
+  source?: "csv";
 }): Promise<string> {
   const id = randomUUID();
   const f = opts.rawFields ?? opts.fields ?? fields();
   await worker.withJobTx(householdId, (tx) =>
     tx.execute(sql`insert into extracted_items
-        (id, household_id, source, extractor_version, fields, evidence, checks, message_meta, match_item_id, match_type)
-      values (${id}, ${householdId}, ${opts.source ?? "email"}, 'extraction.v1', ${JSON.stringify(f)}::jsonb,
-        ${JSON.stringify([{ field: "amountDueCents", quote: "Your renewal premium is $168.00" }])}::jsonb, '{"ok":true}'::jsonb,
-        ${JSON.stringify({ fromDomain: opts.fromDomain ?? "northgate-insurance.example", subject: opts.subject ?? "Renewal", receivedAt: "2026-10-24T14:02:00Z" })}::jsonb,
+        (id, household_id, source, extractor_version, fields, evidence, checks, match_item_id, match_type)
+      values (${id}, ${householdId}, ${opts.source ?? "csv"}, 'csv.v1', ${JSON.stringify(f)}::jsonb,
+        ${JSON.stringify([{ field: "amountDueCents", quote: "NORTHGATE INSURANCE 168.00" }])}::jsonb, '{"ok":true}'::jsonb,
         ${opts.matchItemId ?? null}, ${opts.matchType ?? "update"})`),
   );
   return id;
@@ -147,36 +140,20 @@ const newItemFields = (over: Partial<ExtractedFields> = {}) =>
     ...over,
   });
 
-describe("subject masking (M1)", () => {
-  it("masks long digit runs and card patterns in the subject", async () => {
-    await queue({ subject: "Statement for account 123456789 and card 4111 1111 1111 1111" });
-    const rows = (await call("GET", "/review-items?limit=100", sam)).json().data as {
-      message: { subject: string };
-    }[];
-    const subjects = rows.map((r) => r.message.subject);
-    expect(subjects).toContain("Statement for account •••6789 and card •••1111");
-    expect(subjects.join(" ")).not.toContain("123456789");
-  });
-});
-
 describe("provider domain (M3)", () => {
-  it("is set on a new item only from the edit body, never from the sender", async () => {
-    const auto = await queue({ matchType: "new", fields: newItemFields(), fromDomain: "pawsure.example" });
+  it("is set on a new item only from the edit body, never automatically", async () => {
+    const auto = await queue({ matchType: "new", fields: newItemFields() });
     const a = await call("POST", `/review-items/${auto}/confirm`, sam);
     expect(await getItem(a.json().appliedChange.entityId)).toMatchObject({ providerDomain: null });
 
-    const confirmed = await queue({
-      matchType: "new",
-      fields: newItemFields(),
-      fromDomain: "pawsure.example",
-    });
+    const confirmed = await queue({ matchType: "new", fields: newItemFields() });
     const e = await call("POST", `/review-items/${confirmed}/edit`, sam, {
       fields: { providerDomain: "pawsure.example" },
     });
     expect(e.statusCode, e.body).toBe(200);
     expect(await getItem(e.json().appliedChange.entityId)).toMatchObject({
       providerDomain: "pawsure.example",
-      source: "email",
+      source: "csv",
     });
     const bad = await queue({ matchType: "new", fields: newItemFields() });
     expectProblem(
@@ -185,33 +162,11 @@ describe("provider domain (M3)", () => {
       "validation_failed",
     );
   });
-
-  it("only decisions that produced an applied change count as a prior decision", async () => {
-    const item = await createBill({ name: "Sender history" });
-    const seen = (domain: string) =>
-      t.db.withHouseholdTx({ userId: samId, householdId }, (tx) =>
-        hasPriorDecidedFromSender(tx, householdId, item.id, domain),
-      );
-    const dup = await queue({ matchItemId: item.id, matchType: "duplicate", fromDomain: "dup.example" });
-    await call("POST", `/review-items/${dup}/confirm`, sam);
-    const noop = await queue({
-      matchItemId: item.id,
-      fromDomain: "noop.example",
-      fields: fields({ amountDueCents: 14900, previousAmountCents: null, renewalDate: null }),
-    });
-    const noopRes = await call("POST", `/review-items/${noop}/confirm`, sam);
-    expect(noopRes.json().appliedChange).toBeNull();
-    const real = await queue({ matchItemId: item.id, fromDomain: "real.example" });
-    await call("POST", `/review-items/${real}/confirm`, sam);
-    expect(await seen("dup.example")).toBe(false);
-    expect(await seen("noop.example")).toBe(false);
-    expect(await seen("real.example")).toBe(true);
-  });
 });
 
 describe("source of items created from a review (Q-124)", () => {
   it("a csv review creates a csv item", async () => {
-    const id = await queue({ matchType: "new", fields: newItemFields(), source: "csv" });
+    const id = await queue({ matchType: "new", fields: newItemFields() });
     const res = await call("POST", `/review-items/${id}/confirm`, sam);
     expect(res.json().appliedChange).toMatchObject({ origin: "csv" });
     expect(await getItem(res.json().appliedChange.entityId)).toMatchObject({ source: "csv" });
@@ -228,7 +183,7 @@ describe("source of items created from a review (Q-124)", () => {
         amountCents: 1,
         schedule: { type: "monthly_day", day: 1, dtstart: "2026-11-01" },
         ownerType: "both",
-        source: "email",
+        source: "csv",
       }),
       400,
       "validation_failed",
@@ -429,45 +384,5 @@ describe("decided lists sort by decision time", () => {
     const rest = (next.json().data as { id: string }[]).map((r) => r.id);
     expect(rest).not.toContain(first);
     expect(rest).not.toContain(second);
-  });
-});
-
-describe("sender rules (§8.2)", () => {
-  it("creates, changes and lists household rules", async () => {
-    const create = await call("POST", "/sender-rules", sam, { domain: "promo.example", rule: "ignore" });
-    expect(create.statusCode, create.body).toBe(201);
-    expect(create.json()).toMatchObject({ domain: "promo.example", rule: "ignore", createdBy: samId });
-    const change = await call("POST", "/sender-rules", jordan, {
-      domain: "promo.example",
-      rule: "watch",
-      categoryHint: "subscription",
-    });
-    expect(change.statusCode).toBe(200);
-    expect(change.json()).toMatchObject({
-      id: create.json().id,
-      rule: "watch",
-      categoryHint: "subscription",
-    });
-    const list = (await call("GET", "/sender-rules", sam)).json().data as { domain: string }[];
-    expect(list.filter((r) => r.domain === "promo.example")).toHaveLength(1);
-  });
-
-  it("validates the domain and is closed to non-members", async () => {
-    expectProblem(
-      await call("POST", "/sender-rules", sam, { domain: "Not A Host", rule: "watch" }),
-      400,
-      "validation_failed",
-    );
-    expectProblem(
-      await call("POST", "/sender-rules", sam, { domain: "x.example", rule: "mute" }),
-      400,
-      "validation_failed",
-    );
-    expect((await call("GET", "/sender-rules", stranger.headers)).json().data).toEqual([]);
-    expectProblem(
-      await call("POST", "/sender-rules", stranger.headers, { domain: "intruder.example", rule: "ignore" }),
-      403,
-      "forbidden",
-    );
   });
 });

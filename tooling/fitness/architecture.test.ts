@@ -72,7 +72,7 @@ describe("dependency rules (ARCHITECTURE §3)", () => {
   });
 
   it("rejects adapters importing each other", async () => {
-    expect(await violationsIn([`${FIX}/packages/ai/src/imports-db.ts`])).toContain("adapters-isolated");
+    expect(await violationsIn([`${FIX}/packages/notify/src/imports-db.ts`])).toContain("adapters-isolated");
   });
 
   it("lets apps/api seal tokens with crypto/encrypt", async () => {
@@ -85,17 +85,10 @@ describe("dependency rules (ARCHITECTURE §3)", () => {
     );
   });
 
-  it("lets apps/api use the OAuth entry point of packages/email but not the mailbox readers", async () => {
-    expect(await violationsIn([`${FIX}/apps/api/imports-oauth-entry.ts`])).toEqual([]);
-    expect(await violationsIn([`${FIX}/apps/api/imports-email-reader.ts`])).toContain(
+  it("rejects apps/api decrypting tokens", async () => {
+    expect(await violationsIn([`${FIX}/apps/api/imports-decrypt.ts`])).toContain(
       "only-worker-touches-secrets",
     );
-  });
-
-  it("rejects apps/api decrypting tokens or using the extraction route", async () => {
-    const rules = await violationsIn([`${FIX}/apps/api/imports-decrypt-and-extract.ts`]);
-    expect(rules).toContain("only-worker-touches-secrets");
-    expect(rules).toContain("api-ai-explain-ask-only");
   });
 
   it("rejects production code importing the engine test fixtures", async () => {
@@ -138,7 +131,7 @@ describe("dependency rules (ARCHITECTURE §3)", () => {
   });
 });
 
-describe("lint rules (CLAUDE.md hard rules)", () => {
+describe("lint rules (HARD_RULES.md)", () => {
   const eslint = new ESLint();
   const ruleIds = async (code: string, filePath: string) => {
     const [res] = await eslint.lintText(code, { filePath });

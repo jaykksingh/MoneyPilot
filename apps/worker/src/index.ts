@@ -3,8 +3,6 @@ import { createEmailSender, type EmailSender } from "@mp/notify";
 import { createLogger } from "@mp/observability";
 import { MAX_CSV_BYTES } from "@mp/detection";
 import { startJobs } from "./boss";
-import { createExtractionClient } from "./jobs/ai/metering";
-import { loadEmailJobDeps } from "./jobs/email/discover/register";
 import { createS3ImportFileStore, loadS3Config } from "./jobs/imports/s3-storage";
 import { configureImportFileStore } from "./jobs/imports/storage";
 import { StartupCheckError, checkBossConnection } from "./startup-checks";
@@ -37,19 +35,6 @@ try {
   new URL(appUrl);
 } catch (err) {
   log.error({ err }, "email delivery is misconfigured; refusing to start");
-  process.exit(1);
-}
-
-// Email connectors (WP-21): off without provider settings; a partly configured provider, a missing secret or an
-// unusable key provider stops the worker here instead of failing on the first job.
-let emailConnectors: ReturnType<typeof loadEmailJobDeps>;
-try {
-  emailConnectors = loadEmailJobDeps(process.env);
-} catch (err) {
-  log.error(
-    { reason: err instanceof Error ? err.message : "invalid" },
-    "email connectors are misconfigured; refusing to start",
-  );
   process.exit(1);
 }
 
@@ -89,9 +74,6 @@ const jobs = await startJobs({
   log,
   email,
   appUrl,
-  emailConnectors,
-  // WP-22: the extraction client. No ANTHROPIC_API_KEY means no model call is ever made (the pipeline stays off).
-  ai: createExtractionClient(process.env, db, log),
 });
 log.info("worker started");
 

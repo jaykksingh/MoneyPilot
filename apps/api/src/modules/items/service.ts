@@ -103,7 +103,7 @@ export async function getItem(deps: ItemsDeps, a: Actor, id: string): Promise<It
  */
 export interface CreatedFromReview {
   reviewItemId: string;
-  source: "email" | "csv";
+  source: "csv";
 }
 
 export async function createItem(

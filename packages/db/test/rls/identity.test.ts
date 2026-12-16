@@ -107,8 +107,8 @@ describe("households", () => {
     );
     await expectDenied(() =>
       asUser(world.a.creator.id, (tx) =>
-        tx.execute(sql`insert into households (id, name, timezone, forwarding_token, created_by)
-          values (${randomUUID()}, 'Fake', 'America/New_York', ${`fake-${randomUUID()}`}, ${world.b.creator.id})`),
+        tx.execute(sql`insert into households (id, name, timezone, created_by)
+          values (${randomUUID()}, 'Fake', 'America/New_York', ${world.b.creator.id})`),
       ),
     );
   });
@@ -137,8 +137,8 @@ describe("households", () => {
     );
     await expectDenied(() =>
       worker.withJobTx(world.a.id, (tx) =>
-        tx.execute(sql`insert into households (id, name, timezone, forwarding_token, created_by)
-          values (${world.a.id}, 'Dup', 'America/New_York', 'dup', ${world.a.creator.id})`),
+        tx.execute(sql`insert into households (id, name, timezone, created_by)
+          values (${world.a.id}, 'Dup', 'America/New_York', ${world.a.creator.id})`),
       ),
     );
   });
@@ -193,7 +193,6 @@ describe("joining a household (household_members insert policy)", () => {
       id,
       name: "Claim",
       timezone: "America/Chicago",
-      forwardingToken: `claim-${id}`,
     });
     // Leaving and re-claiming as creator is not possible: the household is no longer unclaimed.
     await asUser(creator.id, (tx) =>
@@ -242,7 +241,6 @@ describe("joining a household (household_members insert policy)", () => {
       id,
       name: "Exp",
       timezone: "America/Denver",
-      forwardingToken: `exp-${id}`,
     });
     const expired = await inviteMember(api, creator, id, invitee.email, -1);
     await expectDenied(() => acceptInvite(api, invitee, expired.token));

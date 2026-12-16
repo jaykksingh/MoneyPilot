@@ -45,7 +45,6 @@ async function newHousehold(): Promise<string> {
     id,
     name: "Billing household",
     timezone: "America/New_York",
-    forwardingToken: `bill-${id.slice(0, 8)}`,
   });
   return id;
 }

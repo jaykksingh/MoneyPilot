@@ -58,7 +58,7 @@ export const ITEM_CATEGORIES = [
   "income",
   "other",
 ] as const;
-export const ItemSource = z.enum(["manual", "csv", "email", "bank"]);
+export const ItemSource = z.enum(["manual", "csv", "bank"]);
 export const Owner = z.enum(["member", "both", "split"]);
 
 export const RenewalDetails = z

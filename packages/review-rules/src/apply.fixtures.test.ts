@@ -1,7 +1,7 @@
 // Fixtures for the category mappings (Q-123), the confirmed provider domain (M3) and the strict auto-apply plan (M2).
 import { describe, expect, it } from "vitest";
 import type { ExtractedFields } from "@mp/contracts";
-import { itemFromFields, planAutoApply } from "./apply";
+import { itemFromFields } from "./apply";
 
 const owner = "00000000-0000-4000-8000-0000000000a1";
 
@@ -44,26 +44,5 @@ describe("itemFromFields mappings", () => {
     expect(withDomain.ok && withDomain.item.providerDomain).toBe("northgate-insurance.example");
     const without = itemFromFields(fields(), { ownerUserId: owner });
     expect(without.ok && without.item.providerDomain).toBeNull();
-  });
-});
-
-describe("planAutoApply writes a strict subset", () => {
-  it("an estimate replaced by an actual sets only the occurrence actual", () => {
-    expect(planAutoApply("estimate_to_actual", fields({ cancelByDate: "2026-12-01" }))).toEqual({
-      occurrenceActual: { dueDate: "2026-11-15", amountCents: 12000 },
-    });
-  });
-
-  it("an identical notice writes nothing", () => {
-    expect(planAutoApply("identical_notice", fields())).toEqual({ occurrenceActual: null });
-  });
-
-  it("without a date or amount there is nothing to write", () => {
-    expect(planAutoApply("estimate_to_actual", fields({ dueDate: null }))).toEqual({
-      occurrenceActual: null,
-    });
-    expect(planAutoApply("estimate_to_actual", fields({ amountDueCents: null }))).toEqual({
-      occurrenceActual: null,
-    });
   });
 });

@@ -80,7 +80,11 @@ describe("Overview, on track", () => {
     expect(screen.getByText(/Based on your last 3 bills \(\$118–\$171\)/)).toBeTruthy();
     expect(screen.getByText("Lake Tahoe trip is $250 behind")).toBeTruthy();
     expect(screen.getByText(/Raising it to \$313/)).toBeTruthy();
-    expect(screen.getByText(/AI only writes the explanations, and nothing moves money/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /Amounts and wording come from MoneyPilot’s calculation rules, and nothing moves money/,
+      ),
+    ).toBeTruthy();
   });
 
   it("shows goals, tasks and the data-source footer", async () => {

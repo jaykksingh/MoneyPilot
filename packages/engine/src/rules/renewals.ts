@@ -187,7 +187,7 @@ export interface RenewalsSummary {
   priceIncreaseYearlyCents: Cents;
   /** Annual cost of items the household marked as possibly unused. */
   couldSaveYearlyCents: Cents;
-  /** Items found from email, CSV or bank (not added by hand). */
+  /** Items found from a CSV statement or the bank (not added by hand). */
   foundAutomatically: number;
   /** Sorted by the next action date, then id. */
   rows: RenewalRow[];

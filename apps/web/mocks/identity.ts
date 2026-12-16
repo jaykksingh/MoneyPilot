@@ -54,7 +54,6 @@ export function summary(tasksDue: number, reviewQueue: number, cushionCents: num
       cushionCents,
       primaryIncomeItemId: "inc-sam",
       plan: "family_plus",
-      forwardingToken: "rivera-7k2",
       deletionScheduledFor: null,
       version: 1,
       createdAt: CREATED_AT,
@@ -90,12 +89,10 @@ export function summary(tasksDue: number, reviewQueue: number, cushionCents: num
         partnerSharing: { read: true, write: true },
         goals: { read: true, write: true },
         reminders: { read: true, write: true },
-        emailConnections: { read: true, write: true },
         renewalAlerts: { read: true, write: true },
         unlimitedItems: { read: true, write: true },
       },
       limits: { items: null },
     },
-    connections: { emailConnections: 1 },
   };
 }

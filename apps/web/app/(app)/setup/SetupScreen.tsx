@@ -9,15 +9,13 @@ import {
   StatusChip,
   TextField,
 } from "@mp/ui";
-import { Check, Lock, Mail, Pencil, Upload } from "lucide-react";
+import { Check, Lock, Pencil, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import type { FormEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useActiveHousehold, useSummary } from "../../../lib/api/hooks";
-import { useConnections, useForwarding, useStartConnection } from "../../../lib/api/imports-hooks";
 import { problemMessage } from "../../../lib/api/messages";
 import {
   useCreateBill,
@@ -27,18 +25,15 @@ import {
 } from "../../../lib/api/settings-hooks";
 import type { ManualBill } from "../../../lib/api/settings-hooks";
 import { useAuth } from "../../../lib/auth/AuthProvider";
-import { CONNECT_REFUSED, goToProvider } from "../../../lib/safe-urls";
 
 import { money } from "@mp/format";
 import { parseDollars } from "../../../lib/format/input";
 import { rememberFormatLocale } from "../../../lib/format/locale";
 import { CsvPanel } from "../imports/CsvPanel";
-import { parseConnectResult } from "../imports/connect-result";
-import type { ConnectResult } from "../imports/connect-result";
 import { useCsvFlow } from "../imports/csv-flow";
 import styles from "./setup.module.css";
 
-type Method = "email" | "csv" | "manual";
+type Method = "csv" | "manual";
 
 type Country = "US" | "IN";
 const COUNTRIES = [
@@ -310,101 +305,22 @@ function ManualPanel({ flushRef }: { flushRef: Flush }) {
   );
 }
 
-function EmailPanel({
-  partnerName,
-  onError,
-  groupRef,
-}: {
-  partnerName: string;
-  onError: (m: string) => void;
-  groupRef: MutableRefObject<HTMLDivElement | null>;
-}) {
-  const start = useStartConnection();
-  const forwarding = useForwarding();
-  const connect = (provider: "gmail" | "outlook") =>
-    start.mutate(
-      { provider, returnTo: "/setup" },
-      {
-        onSuccess: ({ authUrl }) => {
-          try {
-            goToProvider(authUrl);
-          } catch {
-            onError(CONNECT_REFUSED);
-          }
-        },
-        onError: (e) => onError(problemMessage(e, "We couldn’t start the connection. Try again.")),
-      },
-    );
-  return (
-    <section className={styles.panel} aria-label="Connect your email">
-      <div ref={groupRef} role="group" aria-label="Choose your email provider" className={styles.providers}>
-        <Button variant="secondary" size="mobile" disabled={start.isPending} onClick={() => connect("gmail")}>
-          Continue with Google
-        </Button>
-        <Button
-          variant="secondary"
-          size="mobile"
-          disabled={start.isPending}
-          onClick={() => connect("outlook")}
-        >
-          Continue with Microsoft
-        </Button>
-      </div>
-      {forwarding.data && (
-        <p className={styles.small}>
-          Other email? Forward bills to <strong>{forwarding.data.address}</strong>
-        </p>
-      )}
-      <ul className={styles.bullets}>
-        <li>Only bills, renewals, receipts and statements, never personal mail</li>
-        <li>We keep what we extract, not your emails</li>
-        <li>{`${partnerName} sees the bills we find, never your inbox`}</li>
-      </ul>
-    </section>
-  );
-}
-
 /** Household setup, step 3 of 4 (canvas "Mobile · Household setup"): choose how to add bills and income. */
 export function SetupScreen() {
   const household = useActiveHousehold();
   const { me } = useAuth();
   const router = useRouter();
-  const queryClient = useQueryClient();
   const summary = useSummary();
-  const connections = useConnections();
   const csv = useCsvFlow();
-  const [method, setMethod] = useState<Method>("email");
-  const [result, setResult] = useState<ConnectResult | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [method, setMethod] = useState<Method>("csv");
   const flushManual: Flush = useRef(null);
-  const providerGroup = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const parsed = parseConnectResult(window.location.search);
-    if (!parsed) return;
-    setResult(parsed);
-    window.history.replaceState(null, "", window.location.pathname);
-    if (parsed.kind === "connected") void queryClient.invalidateQueries();
-  }, [queryClient]);
 
   if (!household) return <CreateHousehold onCreated={() => router.refresh()} />;
 
   const partner = summary.data?.members.find((m) => m.userId !== me?.id)?.firstName ?? null;
-  // A paused or broken inbox is not a finished step: only a working connection moves setup on.
-  const connected = connections.data?.some((c) => c.status === "connected") ?? false;
 
   let cta: { label: string; disabled: boolean; busy?: boolean; hint?: string; run: () => void };
-  if (method === "email") {
-    cta = {
-      label: connected ? "Continue to your overview" : "Connect and scan my inbox",
-      disabled: false,
-      // The bar does not pick a provider for you: it takes you to the choice (Google or Microsoft).
-      run: () => {
-        if (connected) router.push("/overview");
-        else providerGroup.current?.querySelector("button")?.focus();
-      },
-    };
-  } else if (method === "csv") {
+  if (method === "csv") {
     const n = csv.selectedCount;
     const progress = csv.confirming;
     cta = {
@@ -442,28 +358,16 @@ export function SetupScreen() {
           <InviteLine partnerName={partner} />
         </div>
 
-        {result?.kind === "connected" && <StatusBanner>{result.message}</StatusBanner>}
-        {result?.kind === "error" && (
-          <ErrorBanner title="We couldn’t connect that account.">{result.message}</ErrorBanner>
-        )}
-        {failure && <ErrorBanner title="That didn’t go through.">{failure}</ErrorBanner>}
-
         <RadioCardGroup<Method | "bank">
           label="How to add bills and income"
           value={method}
           onChange={(value) => value !== "bank" && setMethod(value)}
           options={[
             {
-              value: "email",
-              title: "Connect your email",
-              icon: Mail,
-              badge: <StatusChip variant="ok">Recommended</StatusChip>,
-              description: "We find bills, insurance renewals and subscriptions for you. Read-only.",
-            },
-            {
               value: "csv",
               title: "Import a bank CSV",
               icon: Upload,
+              badge: <StatusChip variant="ok">Recommended</StatusChip>,
               description: "We spot repeating bills and paychecks. You confirm each one.",
             },
             {
@@ -484,9 +388,6 @@ export function SetupScreen() {
       </div>
 
       <div className={`${styles.column} ${styles.work}`}>
-        {method === "email" && (
-          <EmailPanel partnerName={partner ?? "Your partner"} onError={setFailure} groupRef={providerGroup} />
-        )}
         {method === "csv" && (
           <section className={styles.panel} aria-label="Import a bank CSV">
             <CsvPanel flow={csv} />

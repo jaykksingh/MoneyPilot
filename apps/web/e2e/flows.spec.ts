@@ -146,7 +146,7 @@ test.describe("Shell", () => {
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect(nav.getByRole("link", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("link", { name: /Tasks/ })).toContainText("3");
-    await expect(nav.getByRole("link", { name: /Email & imports/ })).toContainText("4");
+    await expect(nav.getByRole("link", { name: /Imports/ })).toContainText("4");
   });
 });
 

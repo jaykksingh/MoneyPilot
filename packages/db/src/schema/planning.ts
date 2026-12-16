@@ -57,7 +57,7 @@ export const tasks = pgTable("tasks", {
   dueOn: day("due_on"),
   dueHint: text("due_hint"),
   linkedItemId: uuid("linked_item_id").references(() => recurringItems.id),
-  source: text("source", { enum: ["user", "engine", "email", "renewal", "setup"] }).notNull(),
+  source: text("source", { enum: ["user", "engine", "renewal", "setup"] }).notNull(),
   dedupeKey: text("dedupe_key"),
   autoCompleteRule: jsonb("auto_complete_rule"),
   completedAt: timestamp("completed_at", { withTimezone: true }),

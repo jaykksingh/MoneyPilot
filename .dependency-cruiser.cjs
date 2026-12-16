@@ -6,7 +6,7 @@
  */
 const pkg = (name) => `(^|/)packages/${name}/`;
 const app = (name) => `(^|/)apps/${name}/`;
-const ADAPTERS = "db|email|ai|notify|billing|bank|crypto";
+const ADAPTERS = "db|notify|billing|bank|crypto";
 // Third-party packages the pure engine may use (ADR-006, ADR-007). Extend only with an ADR.
 const ENGINE_NPM_ALLOWLIST = ["@js-temporal/polyfill", "rrule"];
 
@@ -46,7 +46,7 @@ module.exports = {
     {
       name: "web-boundaries",
       comment:
-        "apps/web never imports db, engine, ai, email or crypto (numbers come from the API). " +
+        "apps/web never imports db, engine or crypto (numbers come from the API). " +
         "The one exception is apps/web/mocks, the dev-only MSW stand-in for the planning API, which " +
         "runs the engine on the golden fixture (WP-17). It is never imported statically and the " +
         "production build refuses to enable it.",
@@ -69,19 +69,13 @@ module.exports = {
     {
       name: "only-worker-touches-secrets",
       comment:
-        "Only apps/worker may import email connectors and token decryption (BACKEND_PLAN §2.1). " +
-        "apps/api may import packages/crypto/src/encrypt.ts only, to seal tokens at the OAuth callback, and " +
-        "packages/email/src/oauth/index.ts only (OAuth consent and code exchange, revoke, PKCE, address hash; WP-21), " +
-        "plus the fakes in testing/. Reading a mailbox (refresh, listChanges, fetchRaw) stays out of the API.",
+        "Only apps/worker may import token decryption (BACKEND_PLAN §2.1). apps/api may import " +
+        "packages/crypto/src/encrypt.ts only, to seal a token it receives.",
       severity: "error",
-      from: { path: ["(^|/)apps/(?!worker/)", "(^|/)packages/(?!email/|crypto/)"] },
+      from: { path: ["(^|/)apps/(?!worker/)", "(^|/)packages/(?!crypto/)"] },
       to: {
-        path: ["(^|/)packages/crypto/", "(^|/)packages/email/"],
-        pathNot: [
-          "(^|/)packages/crypto/src/encrypt\\.ts$",
-          "(^|/)packages/email/src/oauth/index\\.ts$",
-          "(^|/)packages/email/testing/",
-        ],
+        path: ["(^|/)packages/crypto/"],
+        pathNot: ["(^|/)packages/crypto/src/encrypt\\.ts$"],
       },
     },
     {
@@ -97,26 +91,11 @@ module.exports = {
       },
     },
     {
-      name: "api-ai-explain-ask-only",
-      comment:
-        "apps/api may use packages/ai only for Explain and Ask; extraction is worker-only (ARCHITECTURE §3).",
-      severity: "error",
-      from: { path: app("api") },
-      to: { path: pkg("ai"), pathNot: "(^|/)packages/ai/src/(explain|ask)/" },
-    },
-    {
       name: "adapters-isolated",
       comment: "Adapter packages never import each other (ARCHITECTURE §3).",
       severity: "error",
-      from: { path: `(^|/)packages/(db|ai|notify|billing|bank|crypto)/` },
+      from: { path: `(^|/)packages/(db|notify|billing|bank|crypto)/` },
       to: { path: `(^|/)packages/(${ADAPTERS})/`, pathNot: "(^|/)packages/$2/" },
-    },
-    {
-      name: "email-only-uses-crypto",
-      comment: "packages/email may import packages/crypto and no other adapter (ARCHITECTURE §3).",
-      severity: "error",
-      from: { path: pkg("email") },
-      to: { path: "(^|/)packages/(db|ai|notify|billing|bank)/" },
     },
     {
       name: "engine-testing-only-in-tests",

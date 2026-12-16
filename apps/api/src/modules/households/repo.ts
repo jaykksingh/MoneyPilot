@@ -15,7 +15,6 @@ export interface HouseholdRow {
   cushionCents: number;
   primaryIncomeItemId: string | null;
   plan: "free" | "family_plus";
-  forwardingToken: string;
   deletionScheduledFor: Date | null;
   version: number;
   createdAt: Date;
@@ -30,7 +29,6 @@ type HouseholdSql = {
   cushion_cents: string | number;
   primary_income_item_id: string | null;
   plan: "free" | "family_plus";
-  forwarding_token: string;
   deletion_scheduled_for: Date | null;
   version: number;
   created_at: Date;
@@ -38,7 +36,7 @@ type HouseholdSql = {
 };
 
 const HOUSEHOLD_COLUMNS = sql`id, name, timezone, currency, cushion_cents, primary_income_item_id, plan,
-  forwarding_token, deletion_scheduled_for, version, created_at, updated_at`;
+  deletion_scheduled_for, version, created_at, updated_at`;
 
 function toHousehold(row: HouseholdSql): HouseholdRow {
   return {
@@ -49,7 +47,6 @@ function toHousehold(row: HouseholdSql): HouseholdRow {
     cushionCents: Number(row.cushion_cents),
     primaryIncomeItemId: row.primary_income_item_id,
     plan: row.plan,
-    forwardingToken: row.forwarding_token,
     deletionScheduledFor: toDateOrNull(row.deletion_scheduled_for),
     version: row.version,
     createdAt: toDate(row.created_at),
@@ -70,7 +67,6 @@ export interface NewHousehold {
   timezone: string;
   currency: string;
   cushionCents: number | undefined;
-  forwardingToken: string;
   createdBy: string;
 }
 
@@ -79,8 +75,8 @@ export interface NewHousehold {
  * insert does not use RETURNING (WP-03 policy). Create the membership next, in the same transaction.
  */
 export async function insertHousehold(tx: Tx, h: NewHousehold): Promise<void> {
-  await tx.execute(sql`insert into households (id, name, timezone, currency, cushion_cents, forwarding_token, created_by)
-    values (${h.id}, ${h.name}, ${h.timezone}, ${h.currency}, ${h.cushionCents ?? 50000}, ${h.forwardingToken}, ${h.createdBy})`);
+  await tx.execute(sql`insert into households (id, name, timezone, currency, cushion_cents, created_by)
+    values (${h.id}, ${h.name}, ${h.timezone}, ${h.currency}, ${h.cushionCents ?? 50000}, ${h.createdBy})`);
 }
 
 export async function insertCreatorMember(tx: Tx, householdId: string, userId: string): Promise<void> {

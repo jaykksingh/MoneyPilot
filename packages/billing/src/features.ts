@@ -8,14 +8,7 @@ export const PLANS = ["free", "family_plus"] as const;
 export type Plan = (typeof PLANS)[number];
 
 /** Gated capabilities, named after the §7.10 list. Add new ones here and in the default map. */
-export const FEATURES = [
-  "partnerSharing",
-  "goals",
-  "reminders",
-  "emailConnections",
-  "renewalAlerts",
-  "unlimitedItems",
-] as const;
+export const FEATURES = ["partnerSharing", "goals", "reminders", "renewalAlerts", "unlimitedItems"] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export type Tier = "free" | "plus";
@@ -27,12 +20,11 @@ export interface EntitlementConfig {
   freeItemLimit: number | null;
 }
 
-/** BACKEND_PLAN §7.10: Plus is partner sharing*, unlimited items, goals, reminders, Gmail/Outlook, renewal alerts. */
+/** BACKEND_PLAN §7.10: Plus is partner sharing*, unlimited items, goals, reminders, renewal alerts. */
 export const DEFAULT_FEATURE_TIERS: Readonly<Record<Feature, Tier>> = {
   partnerSharing: "plus", // *open decision (§17 item 5)
   goals: "plus",
   reminders: "plus",
-  emailConnections: "plus", // open decision (§17 item 5)
   renewalAlerts: "plus",
   unlimitedItems: "plus",
 };

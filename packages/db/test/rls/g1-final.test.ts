@@ -107,7 +107,6 @@ describe("final-3 joining a household scheduled for deletion", () => {
       id,
       name: "Deleting",
       timezone: "America/New_York",
-      forwardingToken: `deleting-${id}`,
     });
     const invite = await inviteMember(api, creator, id, invitee.email);
     await asUser(creator.id, (tx) =>

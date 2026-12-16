@@ -2,7 +2,7 @@
 // transaction and shapes them into an `EngineInput`. It copies and maps; it never computes an amount or
 // a date (hard rule 4). Shared by the planning API and the `plan.recompute` job, so both see the same plan.
 //
-// Mapping decisions (docs/agents/QUESTIONS.md Q-052, Q-054, Q-056):
+// Mapping decisions (questions Q-052, Q-054, Q-056):
 // - Owners are a member's user id, `both` or `split`. Item and goal ids are the DB uuids.
 // - An item with a renewal date (`renewal_details.coverage_end`) also becomes a `RenewalInput` that points
 //   at the item (`itemId`), so it is listed once. Its `every` comes from the item's schedule.

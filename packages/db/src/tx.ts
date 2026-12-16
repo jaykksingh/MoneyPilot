@@ -1,4 +1,4 @@
-// Every DB access in apps/api and apps/worker goes through these (CLAUDE.md, ADR-003).
+// Every DB access in apps/api and apps/worker goes through these (HARD_RULES.md, ADR-003).
 // Each call is one transaction whose session variables are set with set_config(..., true), i.e.
 // SET LOCAL: they vanish at commit or rollback, so a pooled connection never carries a previous
 // request's identity. RLS policies read them through app_user_id() / app_household_id() /

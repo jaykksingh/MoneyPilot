@@ -16,4 +16,4 @@ if (sentinel && !sentinelIsFlag && existsSync(resolve(process.cwd(), sentinel)))
   );
   process.exit(1);
 }
-console.log(`${label}: not implemented yet, arrives in ${wp} (docs/agents/WORK_PLAN.md).`);
+console.log(`${label}: not implemented yet, arrives in ${wp}.`);

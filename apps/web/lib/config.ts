@@ -1,5 +1,5 @@
 // Runtime configuration for the web app. Everything here is public (NEXT_PUBLIC_*): ids and URLs,
-// never secrets (CLAUDE.md hard rule 12).
+// never secrets (HARD_RULES.md rule 12).
 //
 // Next inlines `process.env.NAME` only when it is written out literally, so each variable is read
 // by name below and the helpers take plain values (which also makes them easy to test).

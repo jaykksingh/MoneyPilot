@@ -78,7 +78,7 @@ export const recurringItems = pgTable("recurring_items", {
   status: text("status", { enum: ["active", "paused", "ended", "pending_review"] })
     .notNull()
     .default("active"),
-  source: text("source", { enum: ["manual", "csv", "email", "bank"] }).notNull(),
+  source: text("source", { enum: ["manual", "csv", "bank"] }).notNull(),
   accountLast4: text("account_last4"),
   paidFrom: text("paid_from", { enum: ["account", "payroll"] })
     .notNull()
@@ -121,7 +121,7 @@ export const itemAmountHistory = pgTable("item_amount_history", {
     .references(() => recurringItems.id, { onDelete: "cascade" }),
   occurredOn: day("occurred_on").notNull(),
   amountCents: cents("amount_cents").notNull(),
-  source: text("source", { enum: ["manual", "csv", "email", "bank"] }).notNull(),
+  source: text("source", { enum: ["manual", "csv", "bank"] }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

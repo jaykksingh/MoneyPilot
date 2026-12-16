@@ -149,10 +149,7 @@ export function Decisions({
         ))}
         <p className={styles.footnote}>
           <Info size={16} aria-hidden="true" className={styles.footnoteIcon} />
-          <span>
-            Amounts come from MoneyPilot’s calculation rules. AI only writes the explanations, and nothing
-            moves money.
-          </span>
+          <span>Amounts and wording come from MoneyPilot’s calculation rules, and nothing moves money.</span>
         </p>
       </div>
     </Card>

@@ -8,7 +8,6 @@ import { acceptInvite, createHousehold, ensureUser, inviteMember } from "@mp/db/
 import type { ExtractedFields } from "@mp/contracts";
 import { key } from "../../auth/testing/app";
 import { expectProblem } from "../../lib/testing";
-import { hasPriorDecidedFromSender } from "./repo";
 import { createReviewTestApi, type ReviewTestApi } from "./testing";
 
 let t: ReviewTestApi;
@@ -39,7 +38,6 @@ beforeAll(async () => {
     id: householdId,
     name: "Review household",
     timezone: "America/New_York",
-    forwardingToken: `review-${householdId.slice(0, 8)}`,
   });
   await acceptInvite(t.db, partner, (await inviteMember(t.db, creator, householdId, partner.email)).token);
   seeded = { householdId, userIds: { creator: creator.id, partner: partner.id } };
@@ -103,15 +101,13 @@ async function createBill(over: Record<string, unknown> = {}) {
   return res.json() as { id: string; version: number; amountCents: number | null; renewal: unknown };
 }
 
-/** Queues an extraction the way the email pipeline (a worker job) does. */
+/** Queues a review row the way the CSV import job (a worker job) does. */
 async function queue(opts: {
   matchItemId?: string | null;
   matchType?: "new" | "update" | "decision" | "duplicate";
   fields?: ExtractedFields;
-  fromDomain?: string;
   state?: string;
-  source?: "email" | "csv";
-  subject?: string;
+  source?: "csv";
   /** Stored as is (to simulate a row the contract cannot read). */
   rawFields?: unknown;
 }): Promise<string> {
@@ -119,10 +115,9 @@ async function queue(opts: {
   const f = opts.rawFields ?? opts.fields ?? fields();
   await worker.withJobTx(seeded.householdId, (tx) =>
     tx.execute(sql`insert into extracted_items
-        (id, household_id, source, extractor_version, fields, evidence, checks, message_meta, match_item_id, match_type, state)
-      values (${id}, ${seeded.householdId}, ${opts.source ?? "email"}, 'extraction.v1', ${JSON.stringify(f)}::jsonb,
-        ${JSON.stringify([{ field: "amountDueCents", quote: "Your renewal premium is $168.00" }])}::jsonb, '{"ok":true}'::jsonb,
-        ${JSON.stringify({ fromDomain: opts.fromDomain ?? "northgate-insurance.example", subject: opts.subject ?? "Your renewal offer for policy •••4821", receivedAt: "2026-10-24T14:02:00Z" })}::jsonb,
+        (id, household_id, source, extractor_version, fields, evidence, checks, match_item_id, match_type, state)
+      values (${id}, ${seeded.householdId}, ${opts.source ?? "csv"}, 'csv.v1', ${JSON.stringify(f)}::jsonb,
+        ${JSON.stringify([{ field: "amountDueCents", quote: "NORTHGATE INSURANCE 168.00" }])}::jsonb, '{"ok":true}'::jsonb,
         ${opts.matchItemId ?? null}, ${opts.matchType ?? "update"}, ${opts.state ?? "queued"})`),
   );
   return id;
@@ -153,15 +148,10 @@ describe("queue payload (BACKEND_PLAN §8.3)", () => {
     expect(body.nextCursor).toEqual(expect.any(String));
     const row = body.data[0];
     expect(row).toMatchObject({
-      source: "email",
+      source: "csv",
       state: "queued",
       matchType: "update",
       matchItemId: item.id,
-      message: {
-        fromDomain: "northgate-insurance.example",
-        subject: "Your renewal offer for policy •••4821",
-        receivedAt: "2026-10-24T14:02:00Z",
-      },
       fields: {
         docType: "renewal_notice",
         providerName: "Northgate Home Insurance",
@@ -170,11 +160,11 @@ describe("queue payload (BACKEND_PLAN §8.3)", () => {
         renewalDate: "2027-01-09",
         accountLast4: "4821",
       },
-      evidence: [{ field: "amountDueCents", quote: "Your renewal premium is $168.00" }],
+      evidence: [{ field: "amountDueCents", quote: "NORTHGATE INSURANCE 168.00" }],
       effect: { summary: "Updates Renters (shape) and flags a price change.", planDelta: null },
       appliedChangeId: null,
     });
-    // Nothing of an email body exists anywhere in the payload.
+    // Exactly these fields: nothing else from the statement leaves the server.
     expect(Object.keys(row).sort()).toEqual(
       [
         "appliedChangeId",
@@ -188,7 +178,6 @@ describe("queue payload (BACKEND_PLAN §8.3)", () => {
         "id",
         "matchItemId",
         "matchType",
-        "message",
         "source",
         "state",
       ].sort(),
@@ -225,7 +214,7 @@ describe("confirm", () => {
       appliedChangeId: appliedChange.id,
     });
     expect(appliedChange).toMatchObject({
-      origin: "email",
+      origin: "csv",
       entityType: "item",
       entityId: item.id,
       appliedBy: JORDAN(),
@@ -303,7 +292,6 @@ describe("confirm", () => {
     });
     const id = await queue({
       matchItemId: item.id,
-      fromDomain: "power.example",
       fields: fields({
         docType: "bill",
         category: "utilities",
@@ -331,49 +319,6 @@ describe("confirm", () => {
     expect((await occ())?.actualAmountCents).toBe(12345);
     expect((await call("POST", `/applied-changes/${change.id}/undo`, sam)).statusCode).toBe(200);
     expect((await occ())?.actualAmountCents).toBeNull();
-  });
-
-  it("undoes a change the email pipeline made by itself (WP-22): the actual and its `email` history point are removed", async () => {
-    const item = await createBill({
-      name: "Electric (automatic)",
-      kind: "bill",
-      category: "utilities",
-      amountType: "estimated",
-      amountCents: 10000,
-      schedule: { type: "monthly_day", day: 21, dtstart: "2026-11-21" },
-      providerDomain: "auto-power.example",
-    });
-    const occurrenceUrl = `${base()}/occurrences?from=2026-11-21&to=2026-11-21&itemId=${item.id}`;
-    const occ = async () =>
-      (
-        (await t.app.inject({ method: "GET", url: occurrenceUrl, headers: sam })).json().data as {
-          id: string;
-          actualAmountCents: number | null;
-        }[]
-      )[0];
-    const before = await occ();
-    expect(before?.actualAmountCents).toBeNull();
-    // What `apps/worker` writes for an automatic estimate-to-actual change: the same snapshot shape, applied_by null.
-    const changeId = randomUUID();
-    await worker.withJobTx(seeded.householdId, async (tx) => {
-      await tx.execute(sql`update occurrences set actual_amount_cents = 12345 where id = ${before?.id}`);
-      await tx.execute(sql`insert into item_amount_history (household_id, item_id, occurred_on, amount_cents, source)
-        values (${seeded.householdId}, ${item.id}, '2026-11-21', 12345, 'email')`);
-      await tx.execute(sql`insert into applied_changes
-          (id, household_id, origin, entity_type, entity_id, before, after, applied_by, applied_at, undo_until)
-        values (${changeId}, ${seeded.householdId}, 'email', 'item', ${item.id},
-          ${JSON.stringify({ occurrence: { id: before?.id, dueDate: "2026-11-21", actualAmountCents: null } })}::jsonb,
-          ${JSON.stringify({ occurrence: { id: before?.id, dueDate: "2026-11-21", actualAmountCents: 12345 } })}::jsonb,
-          null, '2026-11-03T16:00:00Z', '2026-12-03T16:00:00Z')`);
-    });
-    expect((await occ())?.actualAmountCents).toBe(12345);
-    const res = await call("POST", `/applied-changes/${changeId}/undo`, sam);
-    expect(res.statusCode, res.body).toBe(200);
-    expect((await occ())?.actualAmountCents).toBeNull();
-    const history = await t.admin((c) =>
-      c.query(`select 1 from item_amount_history where item_id = $1 and source = 'email'`, [item.id]),
-    );
-    expect(history.rowCount).toBe(0);
   });
 
   it("lists worker-written rows with the display fields the web reads, and they still undo (spec finding 2)", async () => {
@@ -408,14 +353,14 @@ describe("confirm", () => {
       // What apps/worker writes: an identical notice (with the confirmed amount and date for display) ...
       await tx.execute(sql`insert into applied_changes
           (id, household_id, origin, entity_type, entity_id, before, after, applied_by, applied_at, undo_until)
-        values (${noopId}, ${seeded.householdId}, 'email', 'item', ${item.id}, '{}'::jsonb,
+        values (${noopId}, ${seeded.householdId}, 'csv', 'item', ${item.id}, '{}'::jsonb,
           ${JSON.stringify({ itemId: item.id, display: { amountCents: 7000, dueDate: "2026-11-05" } })}::jsonb,
           null, '2026-11-03T15:00:00Z', '2026-12-03T15:00:00Z')`);
       // ... and an estimate replaced by an actual.
       await tx.execute(sql`update occurrences set actual_amount_cents = 15137 where id = ${occ?.id}`);
       await tx.execute(sql`insert into applied_changes
           (id, household_id, origin, entity_type, entity_id, before, after, applied_by, applied_at, undo_until)
-        values (${actualId}, ${seeded.householdId}, 'email', 'item', ${est.id},
+        values (${actualId}, ${seeded.householdId}, 'csv', 'item', ${est.id},
           ${JSON.stringify({ occurrence: { id: occ?.id, dueDate: "2026-11-22", actualAmountCents: null } })}::jsonb,
           ${JSON.stringify({ occurrence: { id: occ?.id, dueDate: "2026-11-22", actualAmountCents: 15137 } })}::jsonb,
           null, '2026-11-03T15:30:00Z', '2026-12-03T15:30:00Z')`);
@@ -449,7 +394,7 @@ describe("confirm", () => {
     await worker.withJobTx(seeded.householdId, (tx) =>
       tx.execute(sql`insert into applied_changes
           (id, household_id, origin, entity_type, entity_id, before, after, applied_by, applied_at, undo_until)
-        values (${changeId}, ${seeded.householdId}, 'email', 'item', ${item.id}, '{}'::jsonb,
+        values (${changeId}, ${seeded.householdId}, 'csv', 'item', ${item.id}, '{}'::jsonb,
           ${JSON.stringify({ itemId: item.id })}::jsonb, null, '2026-11-03T16:00:00Z', '2026-12-03T16:00:00Z')`),
     );
     const res = await call("POST", `/applied-changes/${changeId}/undo`, sam);
@@ -484,7 +429,6 @@ describe("confirm", () => {
   it("creates a new item owned by the person who confirmed it", async () => {
     const id = await queue({
       matchType: "new",
-      fromDomain: "pawsure.example",
       fields: fields({
         providerName: "Pawsure Pet Insurance",
         insuranceType: "pet",
@@ -505,7 +449,7 @@ describe("confirm", () => {
       after: { created: true, name: "Pawsure Pet Insurance" },
     });
     const created = await getItem(change.entityId);
-    expect(created).toMatchObject({ ownerUserId: JORDAN(), amountCents: 4200, source: "email" });
+    expect(created).toMatchObject({ ownerUserId: JORDAN(), amountCents: 4200, source: "csv" });
     // The sender domain is never copied into the item automatically (M3).
     expect(await getProviderDomain(change.entityId)).toBeNull();
     // Undo removes it again.
@@ -690,22 +634,6 @@ describe("undo", () => {
 
   it("unknown or other households' changes are not found", async () => {
     expectProblem(await call("POST", `/applied-changes/${randomUUID()}/undo`, sam), 404, "not_found");
-  });
-});
-
-describe("sender history helper", () => {
-  it("knows whether a sender was already confirmed for an item", async () => {
-    const item = await createBill({ name: "Renters (sender)" });
-    const check = (domain: string) =>
-      t.db.withHouseholdTx({ userId: SAM(), householdId: seeded.householdId }, (tx) =>
-        hasPriorDecidedFromSender(tx, seeded.householdId, item.id, domain),
-      );
-    expect(await check("northgate-insurance.example")).toBe(false);
-    const id = await queue({ matchItemId: item.id });
-    expect(await check("northgate-insurance.example")).toBe(false); // queued is not decided
-    await call("POST", `/review-items/${id}/confirm`, sam);
-    expect(await check("Northgate-Insurance.example")).toBe(true);
-    expect(await check("other.example")).toBe(false);
   });
 });
 

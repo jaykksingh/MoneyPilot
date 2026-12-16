@@ -93,13 +93,12 @@ test.describe("touch screens (pointer: coarse)", () => {
     ["Calendar", "/calendar", waitForCalendar],
     ["Tasks", "/tasks", (page: Page) => waitForList(page, "tasks")],
     ["Members & privacy", "/settings/household", waitForHousehold],
-    ["Email & imports", "/imports", waitForImports],
+    ["Imports", "/imports", waitForImports],
     [
       "Household setup",
       "/setup",
       async (page: Page) => {
         await page.getByRole("heading", { name: "Add what comes in and goes out" }).waitFor();
-        await page.getByText("rivera-7k2@in.moneypilot.app").waitFor();
       },
     ],
   ] as const) {

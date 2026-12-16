@@ -1,6 +1,6 @@
-// WP-23 mock data: the Email & imports board (4 items to review, 3 applied changes), the connected
-// sources, CSV import detections, and the Members & privacy board, all shaped as the contracts (WP-14
-// review/applied/sender-rules, WP-05 households) or as the assumed endpoints in lib/api/imports-types.ts.
+// WP-23 mock data: the Imports board (4 items to review, 3 applied changes), CSV import detections, and the
+// Members & privacy board, all shaped as the contracts (WP-14 review/applied, WP-05 households) or as the
+// assumed endpoints in lib/api/imports-types.ts.
 // Dev and tests only. In-memory: reset with {@link resetWp23}.
 import { riveraFixture, riveraInput } from "@mp/engine/testing";
 import type {
@@ -8,14 +8,11 @@ import type {
   AppliedChange,
   AutomationStats,
   Import,
-  EmailConnection,
   ExtractedFields,
-  ForwardingInfo,
   ReviewItem,
-  SenderRule,
   SharingPreferences,
 } from "../lib/api/imports-types";
-import { HOUSEHOLD_ID, JORDAN_ID, SAM_ID } from "./identity";
+import { HOUSEHOLD_ID, JORDAN_ID } from "./identity";
 import type { HouseholdSummary } from "./identity";
 
 const engineInput = riveraInput();
@@ -44,7 +41,7 @@ const NO_FIELDS: ExtractedFields = {
 
 function reviewItem(
   n: number,
-  base: Pick<ReviewItem, "matchType" | "message" | "effect"> & {
+  base: Pick<ReviewItem, "matchType" | "effect" | "createdAt"> & {
     fields: Partial<ExtractedFields>;
     /** The id of the item an `update` matches: the fixture's own ids, as `GET /items` serves them. */
     matchItemId?: string;
@@ -52,11 +49,10 @@ function reviewItem(
 ): ReviewItem {
   return {
     id: uuid("0001", n),
-    source: "email",
+    source: "csv",
     state: "queued",
     matchType: base.matchType,
     matchItemId: base.matchItemId ?? null,
-    message: base.message,
     fields: { ...NO_FIELDS, ...base.fields },
     evidence: [],
     evidenceStale: false,
@@ -64,7 +60,7 @@ function reviewItem(
     decidedBy: null,
     decidedAt: null,
     appliedChangeId: null,
-    createdAt: base.message?.receivedAt ?? "2026-10-24T14:02:00Z",
+    createdAt: base.createdAt,
   };
 }
 
@@ -74,11 +70,7 @@ function seedQueue(): ReviewItem[] {
     reviewItem(1, {
       matchType: "update",
       matchItemId: "r-renters",
-      message: {
-        fromDomain: "northgate-insurance.example",
-        subject: "Your renewal offer for policy •••4821",
-        receivedAt: "2026-10-24T14:02:00Z",
-      },
+      createdAt: "2026-10-24T14:02:00Z",
       fields: {
         docType: "renewal_notice",
         providerName: "Northgate Home Insurance",
@@ -98,11 +90,7 @@ function seedQueue(): ReviewItem[] {
     reviewItem(2, {
       matchType: "update",
       matchItemId: "b-power",
-      message: {
-        fromDomain: "citypowerlight.example",
-        subject: "Your October statement is ready",
-        receivedAt: "2026-10-26T13:10:00Z",
-      },
+      createdAt: "2026-10-26T13:10:00Z",
       fields: {
         docType: "statement",
         providerName: "City Power & Light",
@@ -119,11 +107,7 @@ function seedQueue(): ReviewItem[] {
     }),
     reviewItem(3, {
       matchType: "decision",
-      message: {
-        fromDomain: "benefits-portal.example",
-        subject: "Make your 2027 benefit elections by Nov 13",
-        receivedAt: "2026-10-22T15:30:00Z",
-      },
+      createdAt: "2026-10-22T15:30:00Z",
       fields: {
         docType: "enrollment_deadline",
         providerName: "Health plan benefits",
@@ -140,11 +124,7 @@ function seedQueue(): ReviewItem[] {
     }),
     reviewItem(4, {
       matchType: "new",
-      message: {
-        fromDomain: "antivirus-billing.example",
-        subject: "Your subscription renews on Dec 1",
-        receivedAt: "2026-10-25T16:45:00Z",
-      },
+      createdAt: "2026-10-25T16:45:00Z",
       fields: {
         docType: "renewal_notice",
         providerName: "Antivirus",
@@ -172,7 +152,7 @@ function appliedChange(
 ): AppliedChange {
   return {
     id: uuid("0003", n),
-    origin: "email",
+    origin: "csv",
     entityType: "recurring_item",
     entityId: uuid("0002", 20 + n),
     entityName: name,
@@ -216,58 +196,6 @@ function seedApplied(): AppliedChange[] {
   ];
 }
 
-const WATCHED = [
-  "citypowerlight.example",
-  "northgate-insurance.example",
-  "benefits-portal.example",
-  "antivirus-billing.example",
-  "streamingbundle.example",
-  "lakeviewwater.example",
-  "metrointernet.example",
-  "tahoe-resorts.example",
-  "autoloan-servicing.example",
-  "daycare-billing.example",
-  "phoneplan.example",
-  "cloudstorage.example",
-  "musicfamily.example",
-  "fitnessapp.example",
-  "newsdaily.example",
-  "kidslearning.example",
-  "warehouseclub.example",
-  "shoppingmember.example",
-  "dmv-registration.example",
-  "lifeinsurance.example",
-  "motocover.example",
-  "creditcard-statements.example",
-  "rentportal.example",
-];
-
-function seedRules(): SenderRule[] {
-  return WATCHED.map((domain, i) => ({
-    id: uuid("0004", i + 1),
-    domain,
-    rule: "watch" as const,
-    categoryHint: null,
-    createdBy: null,
-  }));
-}
-
-function seedConnections(): EmailConnection[] {
-  return [
-    {
-      id: uuid("0005", 1),
-      provider: "gmail",
-      ownerUserId: SAM_ID,
-      maskedAddress: "sam•••@gmail.com",
-      status: "connected",
-      lastCheckedAt: new Date(Date.now() - 12 * 60_000).toISOString(),
-      backfillMonths: 13,
-      matchedCount: 214,
-      usedCount: 23,
-    },
-  ];
-}
-
 type Frequency = NonNullable<ExtractedFields["frequency"]>;
 
 /** What a bank CSV turns into: review items with `source = csv` (Q-174), as the WP-16 worker writes them. */
@@ -292,7 +220,7 @@ export function csvReviewItems(): ReviewItem[] {
   return DETECTIONS.map(([name, income, cents, frequency, due], i) => ({
     ...reviewItem(100 + i, {
       matchType: "new",
-      message: null,
+      createdAt: "2026-10-27T13:00:00Z",
       fields: {
         docType: "bill",
         providerName: name,
@@ -303,8 +231,6 @@ export function csvReviewItems(): ReviewItem[] {
       },
       effect: { summary: "Adds a repeating item to your plan.", planDelta: null },
     }),
-    source: "csv" as const,
-    createdAt: "2026-10-27T13:00:00Z",
   }));
 }
 
@@ -314,8 +240,6 @@ export interface Wp23State {
   queue: ReviewItem[];
   decided: ReviewItem[];
   applied: AppliedChange[];
-  rules: SenderRule[];
-  connections: EmailConnection[];
   imports: Map<string, Import>;
   sharing: SharingPreferences;
   remindersSent: Set<string>;
@@ -334,7 +258,6 @@ export interface Wp23State {
   invitesToday: number;
   /** False in the `?setup=invited` scenario: the partner has not accepted yet. */
   partnerJoined: boolean;
-  forwardingToken: string;
   exportRequested: boolean;
   /** Set when an invite was accepted. */
   joinedByInvite: boolean;
@@ -352,10 +275,8 @@ function initial(): Wp23State {
     queue: seedQueue(),
     decided: [],
     applied: seedApplied(),
-    rules: seedRules(),
-    connections: seedConnections(),
     imports: new Map(),
-    sharing: { billsFromEmail: true, tasks: true, connectedAddress: false },
+    sharing: { billsFromStatements: true, tasks: true, accountLast4: false },
     remindersSent: new Set(),
     household: {
       name: "Rivera household",
@@ -368,7 +289,6 @@ function initial(): Wp23State {
     mfa: { sam: true, jordan: false },
     invitesToday: 0,
     partnerJoined: true,
-    forwardingToken: "rivera-7k2",
     exportRequested: false,
     left: false,
     joinedByInvite: false,
@@ -394,6 +314,8 @@ export function resetWp23(search: string = ""): void {
     };
     wp23.invitesToday = 1;
     wp23.partnerJoined = false;
+    // A household still in setup has imported nothing yet, so its review queue is empty.
+    wp23.queue = [];
   }
 }
 
@@ -410,14 +332,10 @@ export function automationStats(): AutomationStats {
   return { percent: 92, automatedCount: 23, handCount: 2 };
 }
 
-export function forwarding(): ForwardingInfo {
-  return { address: `${wp23.forwardingToken}@in.moneypilot.app`, receivedCount: 1 };
-}
-
 export const ACTIVITY: ActivityEntry[] = [
   {
     id: uuid("000a", 1),
-    action: "Email scan: 214 matched, 23 used",
+    action: "Statement read: 13 repeating items found",
     actorName: "MoneyPilot",
     at: "2026-10-27T12:58:00Z",
   },
@@ -428,12 +346,6 @@ export const ACTIVITY: ActivityEntry[] = [
     at: "2026-10-27T01:40:00Z",
   },
   { id: uuid("000a", 3), action: "Imported checking-oct.csv", actorName: "Sam", at: "2026-10-27T01:15:00Z" },
-  {
-    id: uuid("000a", 4),
-    action: "Connected Gmail (read-only)",
-    actorName: "Sam",
-    at: "2026-10-27T01:12:00Z",
-  },
   { id: uuid("000a", 5), action: "Created the household", actorName: "Sam", at: "2026-10-27T01:05:00Z" },
 ];
 
@@ -458,7 +370,6 @@ export function withWp23Overrides(base: HouseholdSummary): HouseholdSummary {
     },
     members,
     openInvite: wp23.invite,
-    connections: { emailConnections: wp23.connections.length },
   };
 }
 

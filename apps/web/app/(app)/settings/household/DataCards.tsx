@@ -5,14 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSummary } from "../../../../lib/api/hooks";
-import {
-  useConnectionAction,
-  useConnections,
-  useForwarding,
-  useLatestCsv,
-  useRotateForwarding,
-  useSummaryTimeZone,
-} from "../../../../lib/api/imports-hooks";
+import { useLatestCsv, useSummaryTimeZone } from "../../../../lib/api/imports-hooks";
 import { problemMessage } from "../../../../lib/api/messages";
 import {
   useDeletion,
@@ -24,7 +17,7 @@ import {
 import { useAuth } from "../../../../lib/auth/AuthProvider";
 import { ConfirmDialog } from "../../../../lib/components/ConfirmDialog";
 import { shortDate, shortDateNoYear } from "../../../../lib/format/dates";
-import { agoLabel, localDate } from "../../../../lib/format/input";
+import { localDate } from "../../../../lib/format/input";
 import styles from "./household.module.css";
 
 function SourceRow({
@@ -50,124 +43,14 @@ function SourceRow({
   );
 }
 
-/** Connected data: one row per source. Only the mailbox owner gets Disconnect (§6 rule 14). */
+/** Connected data: one row per source. */
 export function ConnectedDataCard() {
-  const summary = useSummary();
-  const { me } = useAuth();
-  const connections = useConnections();
-  const forwarding = useForwarding();
-  const rotate = useRotateForwarding();
   const csv = useLatestCsv();
-  const action = useConnectionAction();
   const zone = useSummaryTimeZone();
-  const [disconnecting, setDisconnecting] = useState<string | null>(null);
-  const [rotating, setRotating] = useState(false);
 
   return (
     <Card title="Connected data">
       <div className={styles.rows}>
-        {(summary.isPending || connections.isPending) && (
-          <Loading label="Loading connected data">
-            <Skeleton shape="block" height="120px" />
-          </Loading>
-        )}
-        {connections.isError && (
-          <ErrorBanner title="We couldn’t load your connections." onRetry={() => void connections.refetch()}>
-            Nothing was changed.
-          </ErrorBanner>
-        )}
-        {connections.data &&
-          summary.data?.members.map((member) => {
-            const connection = connections.data?.find((c) => c.ownerUserId === member.userId);
-            const mine = member.userId === me?.id;
-            if (!connection) {
-              return (
-                <SourceRow
-                  key={member.userId}
-                  title={mine ? "Your email" : `${member.firstName}’s email`}
-                  meta={
-                    mine
-                      ? "Not connected. Connect it from Email & imports."
-                      : `Only ${member.firstName} can connect it, from ${member.firstName}’s own login`
-                  }
-                  chip={{ variant: "estimate", label: "Not connected" }}
-                  action={
-                    mine ? (
-                      <Link href="/imports" className={styles.link}>
-                        Connect
-                      </Link>
-                    ) : undefined
-                  }
-                />
-              );
-            }
-            const name = connection.provider === "gmail" ? "Gmail" : "Outlook";
-            const broken = connection.status === "error";
-            return (
-              <SourceRow
-                key={connection.id}
-                title={`${mine ? "" : `${member.firstName}’s `}${name} · ${connection.maskedAddress}`.trim()}
-                meta={
-                  broken
-                    ? `We can’t read this inbox right now. What we already found stays in your plan.${
-                        mine ? "" : ` Only ${member.firstName} can reconnect it.`
-                      }`
-                    : `Read-only · bills, renewals and receipts only · checked ${
-                        connection.lastCheckedAt ? agoLabel(connection.lastCheckedAt, Date.now()) : "not yet"
-                      }`
-                }
-                chip={
-                  broken
-                    ? { variant: "attention", label: "Needs reconnecting" }
-                    : { variant: "info", label: connection.status === "paused" ? "Paused" : "Connected" }
-                }
-                action={
-                  mine ? (
-                    <>
-                      {broken && (
-                        <Link href="/imports" className={styles.link}>
-                          Reconnect
-                        </Link>
-                      )}
-                      <Button
-                        variant="secondary"
-                        size="compact"
-                        onClick={() => setDisconnecting(connection.id)}
-                      >
-                        Disconnect
-                      </Button>
-                    </>
-                  ) : undefined
-                }
-              />
-            );
-          })}
-        <SourceRow
-          title="Forwarding address"
-          meta={
-            forwarding.data
-              ? `${forwarding.data.address} · ${forwarding.data.receivedCount} ${forwarding.data.receivedCount === 1 ? "email" : "emails"} received`
-              : forwarding.isError
-                ? "We couldn’t load the address. Try again."
-                : "Loading the address…"
-          }
-          action={
-            forwarding.isError ? (
-              <Button variant="secondary" size="compact" onClick={() => void forwarding.refetch()}>
-                Try again
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                size="compact"
-                disabled={!forwarding.data}
-                onClick={() => setRotating(true)}
-              >
-                Get a new address
-              </Button>
-            )
-          }
-        />
         <SourceRow
           title="Bank CSV imports"
           meta={
@@ -183,40 +66,11 @@ export function ConnectedDataCard() {
         />
         <SourceRow title="Bank connection" meta="Not available yet. Nothing is connected." />
       </div>
-      {disconnecting && (
-        <ConfirmDialog
-          title="Disconnect your email?"
-          confirmLabel="Disconnect"
-          busy={action.isPending}
-          error={action.isError ? problemMessage(action.error, "Nothing was changed. Try again.") : null}
-          onCancel={() => setDisconnecting(null)}
-          onConfirm={() =>
-            action.mutate(
-              { id: disconnecting, action: "disconnect" },
-              { onSuccess: () => setDisconnecting(null) },
-            )
-          }
-        >
-          <p>We stop reading right away. What we already found stays in your plan.</p>
-        </ConfirmDialog>
-      )}
-      {rotating && (
-        <ConfirmDialog
-          title="Get a new forwarding address?"
-          confirmLabel="Get new address"
-          busy={rotate.isPending}
-          error={rotate.isError ? problemMessage(rotate.error, "Nothing was changed. Try again.") : null}
-          onCancel={() => setRotating(false)}
-          onConfirm={() => rotate.mutate(undefined, { onSuccess: () => setRotating(false) })}
-        >
-          <p>The old address keeps working for 24 hours. Update any forwarding filters you set up.</p>
-        </ConfirmDialog>
-      )}
     </Card>
   );
 }
 
-/** "What {partner} can see from your data": switches. The partner never sees the inbox. */
+/** "What {partner} can see from your data": switches. The partner never sees your statement files. */
 export function SharingCard({ partnerName }: { partnerName: string }) {
   const sharing = useSharing();
   const setSharing = useSetSharing();
@@ -242,10 +96,10 @@ export function SharingCard({ partnerName }: { partnerName: string }) {
     <Card title={title}>
       <div className={styles.rows}>
         <SwitchRow
-          title="Bills and renewals found in my email"
+          title="Bills and income found in my statements"
           description="Needed for shared planning. If off, they’re visible only to you."
-          checked={value.billsFromEmail}
-          onChange={toggle("billsFromEmail")}
+          checked={value.billsFromStatements}
+          onChange={toggle("billsFromStatements")}
         />
         <SwitchRow
           title="Tasks and reminders assigned to me"
@@ -254,15 +108,15 @@ export function SharingCard({ partnerName }: { partnerName: string }) {
           onChange={toggle("tasks")}
         />
         <SwitchRow
-          title="My connected email address"
-          description={`Shown masked in ${partnerName}’s settings when on`}
-          checked={value.connectedAddress}
-          onChange={toggle("connectedAddress")}
+          title="The last 4 digits of my accounts"
+          description={`Shown in ${partnerName}’s settings when on`}
+          checked={value.accountLast4}
+          onChange={toggle("accountLast4")}
         />
       </div>
       <p
         className={styles.note}
-      >{`${partnerName} never sees your inbox or the emails themselves, only the bills and renewals found in them.`}</p>
+      >{`${partnerName} never sees your statement files, only the bills and income found in them.`}</p>
       {setSharing.isError && (
         <ErrorBanner title="We couldn’t save that.">Nothing was changed. Try again.</ErrorBanner>
       )}
@@ -327,9 +181,7 @@ export function YourDataCard({ partnerName }: { partnerName: string }) {
         <div className={styles.dataRow}>
           <span className={styles.memberText}>
             <span className={styles.memberName}>Leave the household</span>
-            <span
-              className={styles.memberMeta}
-            >{`Your email connection is removed. Bills you own move to ${partnerName}.`}</span>
+            <span className={styles.memberMeta}>{`Bills you own move to ${partnerName}.`}</span>
           </span>
           <Button variant="destructive" label="Leave…" onClick={() => setDialog("leave")} />
         </div>
@@ -361,7 +213,7 @@ export function YourDataCard({ partnerName }: { partnerName: string }) {
             })
           }
         >
-          <p>{`Your email connection is removed and the bills you own move to ${partnerName}. You can start a new household or accept another invite afterwards.`}</p>
+          <p>{`The bills you own move to ${partnerName}. You can start a new household or accept another invite afterwards.`}</p>
         </ConfirmDialog>
       )}
       {dialog === "delete" && (

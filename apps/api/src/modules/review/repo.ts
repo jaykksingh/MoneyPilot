@@ -16,12 +16,11 @@ const json = (value: unknown): SQL => sql`${JSON.stringify(value)}::jsonb`;
 // ===== Review items =====
 export interface ReviewRow {
   id: string;
-  source: "email" | "csv";
+  source: "csv";
   state: ReviewState;
   matchType: "new" | "update" | "decision" | "duplicate";
   matchItemId: string | null;
   matchItemName: string | null;
-  messageMeta: Record<string, unknown> | null;
   /** Raw stored JSON; the service parses it with the contract schema. */
   fields: unknown;
   evidence: unknown;
@@ -37,7 +36,7 @@ export interface ReviewRow {
 /** Queued items are worked oldest first; decided ones are listed by when they were decided (or applied). */
 const SORT_KEY = "coalesce(e.decided_at, e.created_at)";
 const REVIEW_COLUMNS = sql`e.id, e.source, e.state, e.match_type, e.match_item_id, i.name as match_item_name,
-  e.message_meta, e.fields, e.evidence, e.evidence_stale, e.decided_by, e.applied_change_id,
+  e.fields, e.evidence, e.evidence_stale, e.decided_by, e.applied_change_id,
   ${iso("e.decided_at")} as decided_at, ${iso("e.created_at")} as created_at, ${micros(SORT_KEY)} as sort_cursor`;
 const REVIEW_FROM = sql`extracted_items e left join recurring_items i on i.id = e.match_item_id and i.household_id = e.household_id and i.deleted_at is null`;
 
@@ -49,7 +48,6 @@ function toReviewRow(r: Row): ReviewRow {
     matchType: r.match_type as ReviewRow["matchType"],
     matchItemId: strOrNull(r.match_item_id),
     matchItemName: strOrNull(r.match_item_name),
-    messageMeta: (r.message_meta as Record<string, unknown> | null) ?? null,
     fields: r.fields,
     evidence: r.evidence,
     decidedBy: strOrNull(r.decided_by),
@@ -122,26 +120,6 @@ export async function decide(tx: Tx, id: string, d: Decision): Promise<boolean> 
       where id = ${id} and state = 'queued'`,
   );
   return (res.rowCount ?? 0) === 1;
-}
-
-/**
- * True when an earlier message from this sender domain was applied or confirmed for the same item AND that
- * decision produced an applied change. Duplicates, ignores and no-op confirms do not count (M3).
- * The email pipeline's "sender is not first-seen for this item" gate (BACKEND_PLAN §7.8.2) reads it.
- */
-export async function hasPriorDecidedFromSender(
-  tx: Tx,
-  householdId: string,
-  itemId: string,
-  fromDomain: string,
-): Promise<boolean> {
-  const res = await tx.execute(
-    sql`select 1 from extracted_items
-      where household_id = ${householdId} and match_item_id = ${itemId}
-        and state in ('auto_applied','confirmed','edited') and applied_change_id is not null
-        and lower(message_meta ->> 'fromDomain') = ${fromDomain.toLowerCase()} limit 1`,
-  );
-  return res.rows.length > 0;
 }
 
 // ===== Applied changes =====
@@ -222,7 +200,7 @@ export async function getApplied(
 }
 
 export interface NewAppliedChange {
-  origin: "email" | "csv";
+  origin: "csv";
   entityType: string;
   entityId: string;
   before: Record<string, unknown> | null;
@@ -254,51 +232,6 @@ export async function markUndone(tx: Tx, id: string, userId: string, now: string
   return (res.rowCount ?? 0) === 1;
 }
 
-// ===== Sender rules (household rows only; the global seed list is read-only for app roles) =====
-export interface SenderRuleRow {
-  id: string;
-  domain: string;
-  rule: "watch" | "ignore";
-  categoryHint: string | null;
-  createdBy: string | null;
-}
-
-function toSenderRule(r: Row): SenderRuleRow {
-  return {
-    id: str(r.id),
-    domain: str(r.domain),
-    rule: r.rule as SenderRuleRow["rule"],
-    categoryHint: strOrNull(r.category_hint),
-    createdBy: strOrNull(r.created_by),
-  };
-}
-
-export async function listSenderRules(tx: Tx, householdId: string): Promise<SenderRuleRow[]> {
-  const res = await tx.execute(
-    sql`select id, domain, rule, category_hint, created_by from sender_rules
-      where household_id = ${householdId} order by domain`,
-  );
-  return res.rows.map(toSenderRule);
-}
-
-/** Creates the rule for a domain, or changes the rule of the household's existing one. */
-export async function upsertSenderRule(
-  tx: Tx,
-  householdId: string,
-  userId: string,
-  r: { domain: string; rule: "watch" | "ignore"; categoryHint: string | null },
-): Promise<{ row: SenderRuleRow; created: boolean }> {
-  const res = await tx.execute(
-    sql`insert into sender_rules (household_id, domain, rule, category_hint, created_by)
-      values (${householdId}, ${r.domain}, ${r.rule}, ${r.categoryHint}, ${userId})
-      on conflict (household_id, domain) do update set rule = excluded.rule, category_hint = excluded.category_hint
-      returning id, domain, rule, category_hint, created_by, (xmax = 0) as created`,
-  );
-  const row = res.rows[0];
-  if (!row) throw new Error("sender rule upsert returned no row");
-  return { row: toSenderRule(row), created: row.created === true };
-}
-
 export async function audit(
   tx: Tx,
   householdId: string,
@@ -318,7 +251,7 @@ export async function automationCounts(
   householdId: string,
 ): Promise<{ automated: number; hand: number } | null> {
   const res = await tx.execute(sql`select
-      count(*) filter (where i.source in ('email','csv'))::int as automated,
+      count(*) filter (where i.source = 'csv')::int as automated,
       count(*) filter (where i.source = 'manual')::int as hand
     from households h
     left join recurring_items i on i.household_id = h.id and i.status = 'active' and i.deleted_at is null

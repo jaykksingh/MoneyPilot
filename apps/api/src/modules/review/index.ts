@@ -18,4 +18,3 @@ export function createReviewModule(source: RuntimeSource = runtime, options: Rev
 }
 
 export const reviewModule = createReviewModule();
-export { hasPriorDecidedFromSender } from "./repo";

@@ -1,4 +1,4 @@
-// ESLint flat config. Encodes the CLAUDE.md hard rules that a linter can check.
+// ESLint flat config. Encodes the hard rules (docs/HARD_RULES.md) that a linter can check.
 import js from "@eslint/js";
 import globals from "globals";
 import tseslint from "typescript-eslint";
@@ -9,7 +9,6 @@ export default tseslint.config(
   {
     ignores: [
       "**/node_modules/**",
-      ".claude/**",
       "**/dist/**",
       "**/.next/**",
       "**/.turbo/**",

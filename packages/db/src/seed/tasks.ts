@@ -8,7 +8,7 @@ import { sql } from "drizzle-orm";
 import type { WorkerDb } from "../tx";
 import type { SeedResult } from "./rivera";
 
-type Source = "user" | "engine" | "email" | "renewal" | "setup";
+type Source = "user" | "engine" | "renewal" | "setup";
 
 interface TaskMeta {
   source: Source;
@@ -24,7 +24,7 @@ const TASK_META: Readonly<Record<string, TaskMeta>> = {
   t1: { source: "engine", dedupeKey: "flags:review_subscriptions" },
   t2: { source: "engine", item: "b-power", dedupeKey: "flag:estimate:b-power", autoComplete: true },
   t3: { source: "renewal", item: "b-carins" },
-  t4: { source: "email", item: "r-health" },
+  t4: { source: "renewal", item: "r-health" },
   t5: { source: "renewal", item: "r-av" },
   t6: { source: "renewal", item: "r-renters" },
   t7: { source: "renewal", item: "r-reg" },

@@ -30,7 +30,6 @@
     "test:supabase-compat": "pnpm --filter @mp/db test:supabase-compat",
     "contracts:gen": "pnpm --filter @mp/contracts gen",
     "e2e": "pnpm --filter @mp/web e2e",
-    "ai:eval": "pnpm --filter @mp/ai eval",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint:css": "stylelint \"packages/ui/**/*.css\" \"apps/web/**/*.css\" --max-warnings=0 --allow-empty-input"

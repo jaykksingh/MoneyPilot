@@ -2,7 +2,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestApi, key, type TestApi, type TestUser } from "../../auth/testing/app";
 import { expectProblem } from "../../lib/testing";
-import { forwardingToken } from "./service";
 
 let api: TestApi;
 beforeAll(async () => {
@@ -17,7 +16,6 @@ interface HouseholdBody {
   version: number;
   name: string;
   cushionCents: number;
-  forwardingToken: string;
 }
 
 async function createHousehold(user: TestUser, name = "Rivera"): Promise<HouseholdBody> {
@@ -52,14 +50,6 @@ async function pairedHousehold(): Promise<{ a: TestUser; b: TestUser; hid: strin
   return { a, b, hid: h.id };
 }
 
-describe("forwarding token", () => {
-  it("is a slug of the name plus 3 base32 characters", () => {
-    expect(forwardingToken("The Rivera Family!", Buffer.from([0, 1, 255]))).toBe("the-rivera-family-ab7");
-    expect(forwardingToken("Ünï Çode", Buffer.from([2, 3, 4]))).toMatch(/^uni-code-[a-z2-7]{3}$/);
-    expect(forwardingToken("!!!", Buffer.from([0, 0, 0]))).toBe("household-aaa");
-  });
-});
-
 describe("create, read, patch", () => {
   it("creates a household with the creator as partnerA and writes an audit event", async () => {
     const user = await api.signUp("creator");
@@ -77,7 +67,6 @@ describe("create, read, patch", () => {
       version: 1,
       timezone: "America/New_York",
     });
-    expect(body.forwardingToken).toMatch(/^rivera-[a-z2-7]{3}$/);
     expect(res.headers.etag).toBe('"1"');
     const me = await api.app.inject({ url: "/v1/me", headers: user.headers });
     expect((me.json() as { memberships: unknown[] }).memberships).toMatchObject([

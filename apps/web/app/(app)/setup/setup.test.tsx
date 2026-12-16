@@ -3,7 +3,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { csvPoll } from "../../../lib/api/imports-hooks";
 import { API_BASE_URL } from "../../../lib/config";
 import { ME } from "../../../mocks/identity";
@@ -38,16 +38,12 @@ describe("Household setup", () => {
     expect(screen.getByText("Jordan invited · waiting to join")).toBeTruthy();
     const group = screen.getByRole("radiogroup", { name: "How to add bills and income" });
     const radios = within(group).getAllByRole("radio");
-    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false", "false", "false"]);
+    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
     expect(within(group).getByText("Recommended")).toBeTruthy();
     expect(within(group).getByText("Coming later. Tell us if you’d use it.")).toBeTruthy();
-    // The email panel: both providers, the forwarding address and the three privacy bullets.
-    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Continue with Microsoft" })).toBeTruthy();
-    expect(await screen.findByText("rivera-7k2@in.moneypilot.app")).toBeTruthy();
-    expect(screen.getByText("Your partner sees the bills we find, never your inbox")).toBeTruthy();
-    // The fixture already has Sam's Gmail connected, so the bar continues; with none it connects.
-    await screen.findByRole("button", { name: "Continue to your overview" });
+    // The CSV panel is the default: nothing is chosen yet, so the bar says what to do first.
+    expect(screen.getByRole("region", { name: "Import a bank CSV" })).toBeTruthy();
+    expect(screen.getByText("Choose a file, then check the items to keep.")).toBeTruthy();
   });
 
   it("resends the invite until the daily limit, then says so", async () => {
@@ -61,36 +57,6 @@ describe("Household setup", () => {
     }
     await user.click(screen.getByRole("button", { name: "Resend" }));
     await screen.findByText("You can send 5 invites a day. Try again tomorrow.");
-  });
-
-  it("connects Google: start, then the browser goes to the returned URL", async () => {
-    const user = userEvent.setup();
-    wp23.connections = [];
-    const assign = vi.fn();
-    vi.spyOn(window, "location", "get").mockReturnValue({
-      ...window.location,
-      assign,
-      search: "",
-    } as Location);
-    renderApp(<SetupScreen />);
-    await loaded();
-    // The bar does not assume Gmail: it takes you to the provider choice, and the choice connects.
-    await user.click(screen.getByRole("button", { name: "Connect and scan my inbox" }));
-    expect(assign).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Continue with Google" }));
-    await user.click(screen.getByRole("button", { name: "Continue with Microsoft" }));
-    await waitFor(() =>
-      expect(assign).toHaveBeenCalledWith(expect.stringMatching(/\/setup\?connected=outlook$/)),
-    );
-    vi.restoreAllMocks();
-  });
-
-  it("does not treat a broken inbox as connected", async () => {
-    wp23.connections = wp23.connections.map((c) => ({ ...c, status: "error" as const }));
-    renderApp(<SetupScreen />);
-    await loaded();
-    await screen.findByRole("button", { name: "Connect and scan my inbox" });
-    expect(screen.queryByRole("button", { name: "Continue to your overview" })).toBeNull();
   });
 
   it("imports a CSV and builds the month from the checked items", async () => {

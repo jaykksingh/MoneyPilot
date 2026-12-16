@@ -5,7 +5,7 @@ import { appliedRow, decisionMessage, effectText, reviewFields, reviewTag, revie
 
 resetWp23();
 const [renters, power, health, antivirus] = wp23.queue;
-if (!renters || !power || !health || !antivirus) throw new Error("the mock inbox must have four items");
+if (!renters || !power || !health || !antivirus) throw new Error("the mock queue must have four items");
 
 const labelled = (item: typeof renters) =>
   reviewFields(item.fields).map((f) => [
@@ -33,7 +33,7 @@ describe("review item titles and tags", () => {
 });
 
 describe("extracted fields", () => {
-  it("shows only what the email said, with masked account numbers", () => {
+  it("shows only what the statement said, with masked account numbers", () => {
     expect(labelled(power)).toEqual([
       ["Amount due", 15137],
       ["Due", "2026-11-03"],
@@ -62,7 +62,7 @@ describe("effect and confirmation text", () => {
 
   const change = (after: Record<string, unknown>): AppliedChange => ({
     id: "c",
-    origin: "email",
+    origin: "csv",
     entityType: "recurring_item",
     entityId: "e",
     entityName: "Electricity",
@@ -104,7 +104,7 @@ describe("effect and confirmation text", () => {
       ),
     ).toBe("Electricity updated.");
     expect(decisionMessage({ item: renters, appliedChange: null, plan: null }, "ignore")).toBe(
-      "Ignored. We won’t suggest this email again.",
+      "Ignored. We won’t suggest this line again.",
     );
   });
 });
@@ -134,7 +134,7 @@ describe("applied automatically rows", () => {
       ({
         ...c,
         id: "x",
-        origin: "email",
+        origin: "csv",
         entityType: "r",
         entityId: "e",
         appliedBy: null,
@@ -155,7 +155,7 @@ describe("applied automatically rows", () => {
     );
     expect(appliedRow(streaming!, "2026-10-27", "America/New_York")).toEqual({
       title: "Streaming bundle, $19.99 → $22.99",
-      detail: "Price change in an email · flagged for review · Sep 28",
+      detail: "Price change on a statement · flagged for review · Sep 28",
     });
   });
 });
@@ -163,7 +163,7 @@ describe("applied automatically rows", () => {
 describe("worker-written applied rows, as the API list returns them (WP-22)", () => {
   const row = (over: Partial<AppliedChange>): AppliedChange => ({
     id: "00000000-0000-4000-8000-000000000001",
-    origin: "email",
+    origin: "csv",
     entityType: "item",
     entityId: "00000000-0000-4000-8000-000000000002",
     entityName: "Internet",
@@ -218,7 +218,7 @@ describe("worker-written applied rows, as the API list returns them (WP-22)", ()
   });
 });
 
-describe("mock inbox", () => {
+describe("mock queue", () => {
   it("has 4 items to review and the nav badge follows", () => {
     expect(wp23.queue).toHaveLength(4);
     expect(reviewQueueCount("base")).toBe(4);

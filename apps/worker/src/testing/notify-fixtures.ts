@@ -65,7 +65,7 @@ export async function createFixtures(): Promise<Fixtures> {
         firstName: "Jordan",
       });
       const id = randomUUID();
-      await createHousehold(api, sam, { id, name: "Rivera", timezone, forwardingToken: `notify-${tag}` });
+      await createHousehold(api, sam, { id, name: "Rivera", timezone });
       const invite = await inviteMember(api, sam, id, jordan.email);
       await acceptInvite(api, jordan, invite.token);
       return { id, timezone, sam, jordan };

@@ -60,9 +60,6 @@ export function planFixtureSeed(fixture: unknown): FixtureSeedPlan {
   if (plan !== "free" && plan !== "family_plus")
     throw new Error("fixture: household.plan must be free or family_plus");
   const timezone = str(hh.timezone, "household.timezone");
-  const forwardingAddress = str(root.forwardingAddress, "forwardingAddress");
-  const forwardingToken = forwardingAddress.split("@")[0] ?? "";
-  if (!forwardingToken) throw new Error("fixture: forwardingAddress has no local part");
 
   if (!Array.isArray(root.members)) throw new Error("fixture: members must be an array");
   const members = root.members.map((m, i) => {
@@ -85,7 +82,6 @@ export function planFixtureSeed(fixture: unknown): FixtureSeedPlan {
       id: fixtureUuid(str(hh.id, "household.id")),
       name: str(hh.name, "household.name"),
       timezone,
-      forwardingToken,
       cushionCents: cents(hh.cushionCents, "household.cushionCents"),
       plan,
     },

@@ -1,6 +1,6 @@
 # Supabase setup (owner runbook)
 
-This runbook sets up the Supabase project for the real-data phase (ADR-020). Web and mobile apps never talk to Supabase. Only our API and worker do, using keys that live in your `.env.local`. Never commit that file, and never paste these keys into a chat with an agent.
+This runbook sets up the Supabase project for local testing with synthetic data (ADR-020). There are no real users. Web and mobile apps never talk to Supabase. Only our API and worker do, using keys that live in your `.env.local`. Never commit that file, and never paste these keys into a chat or a ticket.
 
 Every command and setting name here is final (WP-21, WP-32, WP-33).
 
@@ -10,7 +10,7 @@ Every command and setting name here is final (WP-21, WP-32, WP-33).
    - **Name:** `moneypilot-dev`.
    - **Region:** a US region, for example *East US (North Virginia)*. US household data stays in the US. For the India region, see §India below (ADR-022).
    - **Database password:** generate a long one and save it in your password manager. This is the `postgres` password, used only for the one-time bootstrap.
-   - **Plan:** Free is fine for testing. Choose Pro (daily backups) before real household data you'd hate to lose.
+   - **Plan:** Free is fine for testing. Choose Pro (daily backups) if you keep data you would hate to lose.
 3. Wait until the project is ready, then note the **project ref**: the `xxxx` in `https://xxxx.supabase.co`.
 
 ## 2. Lock down direct access
@@ -53,15 +53,8 @@ Our API is the only way in, so turn off what Supabase exposes by default:
    2. In a private window, sign in with Google using that same address.
    3. Then try to sign in with the password from step 1. It must **not** reach a session for the Google account. If it does, turn off automatic linking in Supabase (or require confirmation before linking) and tell the tech lead before anyone real signs up.
 
-## 5. Gmail connection (email integration, WP-21)
-This is separate from Sign in with Google. It's our API reading bills from your inbox, read-only.
-1. In the same Google Cloud project, open **APIs & Services → Library** and enable the **Gmail API**.
-2. On the consent screen, add the scope `https://www.googleapis.com/auth/gmail.readonly`. It is a restricted scope. Testing mode allows it for your listed test users without Google's review. That review is only needed before real customers.
-3. Create a second **OAuth client ID** of type *Web application*:
-   - **Authorized redirect URI:** `http://localhost:4000/v1/email-connections/gmail/callback`.
-4. Put its client ID and secret in `.env.local` as `GOOGLE_GMAIL_CLIENT_ID` and `GOOGLE_GMAIL_CLIENT_SECRET`.
-5. Connecting your own inbox is your G2 decision as owner. Only your listed test users can connect while the app is in Testing mode.
-6. Reading bills needs an Anthropic API key (`ANTHROPIC_API_KEY`) for the extraction step (WP-22). **Before any real mail is read, check the Anthropic organization's data-retention setting** (console: Settings, data retention; ask about zero data retention if it is available to you) and note it in the privacy policy. Message Batches results are kept by Anthropic for about 29 days, so a backfill's results outlive the job. The email text sent is redacted first (account numbers masked to the last 4, no phone numbers, SSNs or other addresses), but it is still your mail. The extraction is capped per household per day; the caps and their defaults are in `.env.example` (`AI_EXTRACT_DAILY_CAP_PER_HOUSEHOLD`, `AI_EXTRACT_DAILY_CAP_NEW_SENDERS`, `AI_BACKFILL_MAX_MESSAGES`, `EMAIL_NEW_SENDER_MIN_SCORE`); set an Anthropic spend limit on the key as well.
+## 5. (Removed)
+The mail connection setup was removed with email capture (ADR-023). Imports are CSV bank statements only (section 6). Sign in with Google (section 4) is separate and stays.
 
 ## 6. Storage for bank statements
 1. Go to **Storage → New bucket**. **All four settings are required**: they are the last line of defence if an upload bypasses our API, and nothing in our code can set them for you.
@@ -135,14 +128,8 @@ NEXT_PUBLIC_API_URL=http://localhost:4000
 NEXT_PUBLIC_STORAGE_URL=https://<ref>.storage.supabase.co   # the CSV upload goes here; added to the CSP
 NEXT_PUBLIC_GOOGLE_SIGN_IN=1   # only when Google is enabled in Supabase (section 4)
 
-# Gmail connection and email integration (WP-21), extraction (WP-22)
-GOOGLE_GMAIL_CLIENT_ID=...
-GOOGLE_GMAIL_CLIENT_SECRET=...
-ANTHROPIC_API_KEY=...
+# Token encryption (bank connection, P1)
 TOKEN_MASTER_KEY=...   # api + worker (local dev only): openssl rand -base64 32. Production uses KMS instead (KMS_TOKEN_KEY_ID)
-EMAIL_ADDRESS_HASH_KEY=...   # openssl rand -base64 32 (same value in api and worker)
-EMAIL_WEBHOOK_SECRET=...     # openssl rand -base64 32
-EMAIL_POLL_MINUTES=15        # Gmail is polled locally (no Pub/Sub push without a public URL)
 ```
 Do not set `NEXT_PUBLIC_MP_MOCK` in `.env.local`: that is the mock-mode switch.
 
@@ -160,8 +147,8 @@ pnpm dev:live      # api :4000, worker, web :3100 against .env.local (not mock m
 Go through the app in this order:
 1. Sign up and confirm your email.
 2. Create your household.
-3. Connect Gmail.
-4. Upload a bank CSV.
+3. Upload a bank CSV (the files in `design/fixtures/csv/` are ready to use).
+4. Review and confirm what was found.
 5. Open the dashboard.
 
 ### Trying it all on your machine with no Supabase project
@@ -174,8 +161,8 @@ pnpm live:smoke
 ```
 If you started the local Postgres before WP-32, its volume was created without the `mp_queue` role and `db:migrate` stops with `role "mp_queue" does not exist`. Recreate it: `docker compose down -v && docker compose up -d postgres minio` (this deletes the local database). `pnpm dev:live` hands each process only the settings it needs from `.env.local` (the web server gets none of the secrets) and requires `PGBOSS_DATABASE_URL`.
 
-## 10. Before real users (G1 check)
-Do these on the real project, with throwaway accounts, before anyone but you signs up. Tell the tech lead if any result differs.
+## 10. Before any live deployment (G1 check)
+There are no real users and the data stays synthetic. Do these on the project, with throwaway accounts, before it is ever opened to anyone but you. Tell the tech lead if any result differs.
 
 1. **A second authenticator cannot be added from a password-only session.** Our API refuses it, and Supabase should too. Enrol and verify an authenticator for a throwaway account through the app, then try Supabase directly with the weaker session. Use placeholders for your values, and run it only on your machine:
    ```bash
@@ -234,7 +221,7 @@ Do these on the real project, with throwaway accounts, before anyone but you sig
 India households get their own project, in Mumbai, with its own API and worker. Until it exists, test India households on the shared nonprod project, with synthetic data only.
 1. Make room for the project. The free plan allows two active projects: pause one, or upgrade the organization.
 2. Create the project as in §1, with **Name** `moneypilot-in` and **Region** *South Asia (Mumbai)* (`ap-south-1`).
-3. Repeat §2 to §5 for it: lock-down, URL settings, the role bootstrap, migrations, the private `imports` bucket and its S3 key, and the SMTP settings and email templates.
+3. Repeat §2 to §4 and §6 for it: lock-down, URL settings, the role bootstrap, migrations, the private `imports` bucket and its S3 key, and the SMTP settings and email templates.
 4. Put its values in a separate env file (for example `~/.moneypilot-secrets/in.env`). Run a second API and worker with that file.
 5. Point the web app's India sign-up at that API. The web routing by country isn't built yet (an open item in ADR-022).
 

@@ -1,5 +1,5 @@
 // "See the math" rows (DESIGN_SPEC §4 math breakdown, §5.1 hero breakdown). Raw values only; the UI
-// formats them through packages/format, and AI text may quote only these numbers.
+// formats them through packages/format, and any text may quote only these numbers.
 import { compareStrings } from "./dates";
 import { sumCents } from "./money";
 import type { SafeToSpend } from "./safe-to-spend";

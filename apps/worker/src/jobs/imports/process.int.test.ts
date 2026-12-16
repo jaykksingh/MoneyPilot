@@ -54,7 +54,6 @@ async function household(label: string): Promise<World> {
     id,
     name: `Imports ${label}`,
     timezone: "America/New_York",
-    forwardingToken: `${label}-${id.slice(0, 8)}`,
   });
   return { id, userId: owner.id };
 }
@@ -174,7 +173,7 @@ describe("the fixture household's 13 months of CSVs", () => {
   it("detects every monthly bill, both paychecks, car insurance (6 months) and water (quarterly) with correct amount types", async () => {
     const rows = (
       await admin.query(
-        "select fields, checks, match_type, state, source, message_meta, match_item_id, import_id from extracted_items where household_id = $1",
+        "select fields, checks, match_type, state, source, match_item_id, import_id from extracted_items where household_id = $1",
         [hh.id],
       )
     ).rows as {
@@ -186,7 +185,6 @@ describe("the fixture household's 13 months of CSVs", () => {
       match_type: string;
       state: string;
       source: string;
-      message_meta: unknown;
       match_item_id: string | null;
     }[];
     expect(rows).toHaveLength(fixture.bills.length + fixture.incomes.length);
@@ -234,10 +232,10 @@ describe("the fixture household's 13 months of CSVs", () => {
     });
   });
 
-  it("writes review rows the way WP-14 requires: every key, no provider domain, no message meta, queued, csv, reviewed by a person", async () => {
+  it("writes review rows the way WP-14 requires: every key, no provider domain, queued, csv, reviewed by a person", async () => {
     const rows = (
       await admin.query(
-        "select fields, checks, evidence, match_type, state, source, message_meta, import_id, extractor_version from extracted_items where household_id = $1",
+        "select fields, checks, evidence, match_type, state, source, import_id, extractor_version from extracted_items where household_id = $1",
         [hh.id],
       )
     ).rows;
@@ -249,13 +247,12 @@ describe("the fixture household's 13 months of CSVs", () => {
       expect(r).toMatchObject({
         source: "csv",
         state: "queued",
-        message_meta: null,
         match_type: "new",
         extractor_version: "csv.v1",
       });
       expect(r.import_id).not.toBeNull();
       expect(r.checks.decision.action).toBe("review");
-      expect(r.checks.decision.reasons).toContain("no_domain_match");
+      expect(r.checks.decision.reasons).toContain("statement_always_reviewed");
       expect(r.evidence).toHaveLength(1);
       expect(r.evidence[0].quote.length).toBeLessThanOrEqual(140);
     }

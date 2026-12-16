@@ -339,14 +339,6 @@ describe("G1-4 (LOW) column-level hardening", () => {
     );
   });
 
-  it("forwarding_token is not writable by mp_api", async () => {
-    await expectDenied(() =>
-      asUser(hh.creator.id, (tx) =>
-        tx.execute(sql`update households set forwarding_token = 'stolen' where id = ${hh.id}`),
-      ),
-    );
-  });
-
   it("deletion can be scheduled only ≥ 7 days out, and cancelled", async () => {
     const own = await buildHousehold(api, "g1-del");
     await expectRejected(

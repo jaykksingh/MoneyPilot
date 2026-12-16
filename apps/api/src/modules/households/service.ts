@@ -19,7 +19,6 @@ import { SendQuotaExceededError } from "@mp/notify";
 import { createLogger } from "@mp/observability";
 import { assertVersion } from "../../lib/if-match";
 import type { InviteSender } from "../../auth/runtime";
-import { countActiveEmailConnections } from "../email";
 import { recordAudit, type RequestMeta } from "../identity/audit";
 import { isUniqueViolation, pgErrorOf, INSUFFICIENT_PRIVILEGE } from "../identity/db-errors";
 import * as repo from "./repo";
@@ -31,20 +30,17 @@ export interface CallerContext {
 
 /**
  * Hooks that other modules fill in as they land. Leaving a household reassigns the leaver's items to the
- * remaining member and revokes their email connection (BACKEND_PLAN §6); both are stubbed until WP-06
- * (items) and WP-21 (email connections) exist. Hooks run inside the leave transaction.
+ * remaining member (BACKEND_PLAN §6); stubbed until WP-06 (items) exists. Hooks run inside the leave transaction.
  */
 export interface LeaveHooks {
   reassignOwnedItems(
     tx: Tx,
     input: { householdId: string; fromUserId: string; toUserId: string },
   ): Promise<void>;
-  revokeEmailConnections(tx: Tx, input: { householdId: string; userId: string }): Promise<void>;
 }
 
 export const noopLeaveHooks: LeaveHooks = {
   async reassignOwnedItems() {},
-  async revokeEmailConnections() {},
 };
 
 /**
@@ -82,23 +78,6 @@ export function escapeHtml(text: string): string {
     .replace(/'/g, "&#39;");
 }
 
-const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
-const FORWARDING_TOKEN_ATTEMPTS = 6;
-
-/** `rivera-7k2`: a slug of the household name plus 3 random base32 characters (BACKEND_PLAN §6). */
-export function forwardingToken(name: string, random: Buffer = randomBytes(3)): string {
-  const slug = name
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 24)
-    .replace(/-+$/, "");
-  const suffix = Array.from(random.subarray(0, 3), (b) => BASE32[b % 32]).join("");
-  return `${slug === "" ? "household" : slug}-${suffix}`;
-}
-
 function toHousehold(row: repo.HouseholdRow): Household {
   return {
     id: row.id,
@@ -108,7 +87,6 @@ function toHousehold(row: repo.HouseholdRow): Household {
     cushionCents: row.cushionCents,
     primaryIncomeItemId: row.primaryIncomeItemId,
     plan: row.plan,
-    forwardingToken: row.forwardingToken,
     deletionScheduledFor: row.deletionScheduledFor?.toISOString() ?? null,
     version: row.version,
     createdAt: row.createdAt.toISOString(),
@@ -180,55 +158,43 @@ export class HouseholdService {
   }
 
   async create(caller: CallerContext, body: CreateHouseholdBody, meta: RequestMeta): Promise<Household> {
-    for (let attempt = 1; attempt <= FORWARDING_TOKEN_ATTEMPTS; attempt++) {
-      const id = randomUUID();
-      try {
-        return await this.db.withHouseholdTx(this.ctx(caller, id), async (tx) => {
-          if (await repo.hasActiveMembership(tx, caller.userId)) {
-            throw new AppError("conflict", 409, ALREADY_IN_HOUSEHOLD);
-          }
-          const country = body.country ?? "US";
-          const timezone =
-            body.timezone ??
-            (country === "IN" ? "Asia/Kolkata" : await repo.findUserTimezone(tx, caller.userId));
-          if (!timezone) throw new AppError("not_found", 404, "Account not found.");
-          await repo.insertHousehold(tx, {
-            id,
-            name: body.name,
-            timezone,
-            currency: CURRENCY_BY_COUNTRY[country],
-            cushionCents: body.cushionCents,
-            forwardingToken: forwardingToken(body.name),
-            createdBy: caller.userId,
-          });
-          await repo.insertCreatorMember(tx, id, caller.userId);
-          await recordAudit(tx, {
-            householdId: id,
-            actorUserId: caller.userId,
-            action: "household.created",
-            entityType: "household",
-            entityId: id,
-            meta,
-          });
-          const created = await repo.getHousehold(tx, id);
-          if (!created) throw new AppError("internal_error", 500, "Could not create the household.");
-          return toHousehold(created);
-        });
-      } catch (err) {
-        // Two concurrent creates by one user: the unique index lets only one win.
-        if (isUniqueViolation(err, ONE_ACTIVE_INDEX))
+    const id = randomUUID();
+    try {
+      return await this.db.withHouseholdTx(this.ctx(caller, id), async (tx) => {
+        if (await repo.hasActiveMembership(tx, caller.userId)) {
           throw new AppError("conflict", 409, ALREADY_IN_HOUSEHOLD);
-        // A forwarding-token collision (rare): retry with a new random suffix.
-        if (
-          isUniqueViolation(err, "households_forwarding_token_key") &&
-          attempt < FORWARDING_TOKEN_ATTEMPTS
-        ) {
-          continue;
         }
-        throw err;
-      }
+        const country = body.country ?? "US";
+        const timezone =
+          body.timezone ??
+          (country === "IN" ? "Asia/Kolkata" : await repo.findUserTimezone(tx, caller.userId));
+        if (!timezone) throw new AppError("not_found", 404, "Account not found.");
+        await repo.insertHousehold(tx, {
+          id,
+          name: body.name,
+          timezone,
+          currency: CURRENCY_BY_COUNTRY[country],
+          cushionCents: body.cushionCents,
+          createdBy: caller.userId,
+        });
+        await repo.insertCreatorMember(tx, id, caller.userId);
+        await recordAudit(tx, {
+          householdId: id,
+          actorUserId: caller.userId,
+          action: "household.created",
+          entityType: "household",
+          entityId: id,
+          meta,
+        });
+        const created = await repo.getHousehold(tx, id);
+        if (!created) throw new AppError("internal_error", 500, "Could not create the household.");
+        return toHousehold(created);
+      });
+    } catch (err) {
+      // Two concurrent creates by one user: the unique index lets only one win.
+      if (isUniqueViolation(err, ONE_ACTIVE_INDEX)) throw new AppError("conflict", 409, ALREADY_IN_HOUSEHOLD);
+      throw err;
     }
-    throw new AppError("internal_error", 500, "Could not create the household.");
   }
 
   async get(caller: CallerContext, householdId: string): Promise<Household> {
@@ -312,7 +278,6 @@ export class HouseholdService {
         // The review queue count is stubbed until WP-14; tasks and proposals come from WP-13.
         badges: { reviewQueue: 0, tasksDue: counts.tasksDue, proposalsPending: counts.proposalsPending },
         entitlements: entitlementsForPlan(household.plan), // WP-25: the feature map from @mp/billing
-        connections: { emailConnections: await countActiveEmailConnections(tx, householdId) }, // WP-21
       };
     });
   }
@@ -586,7 +551,6 @@ export class HouseholdService {
         fromUserId: caller.userId,
         toUserId: successor.userId,
       });
-      await this.hooks.revokeEmailConnections(tx, { householdId, userId: caller.userId });
       // Their pending invites would otherwise stay usable after they are gone; the creator role passes
       // to the remaining member. Both need current membership, so they run before it ends.
       await repo.revokePendingInvitesBy(tx, householdId, caller.userId);

@@ -1,5 +1,5 @@
 // "Decide this week" (DESIGN_SPEC §5.1 Overview): ranked decision cards with template text. Every number in
-// a card is a template parameter computed here, so AI text and the UI only describe engine results.
+// a card is a template parameter computed here, so the UI only describes engine results.
 // Contents and ranking: QUESTIONS.md Q-017.
 import { compareStrings, parseDate } from "../dates";
 import type {

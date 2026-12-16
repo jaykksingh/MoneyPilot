@@ -9,7 +9,7 @@ export {
   recurringItems,
   renewalDetails,
 } from "./items";
-export { appliedChanges, extractedItems, senderRules } from "./review";
+export { appliedChanges, extractedItems } from "./review";
 export { goalEvents, proposals, tasks } from "./planning";
 export { billingEvents, subscriptions } from "./billing";
 export { importMappings, imports, transactions } from "./imports";
@@ -20,5 +20,3 @@ export {
   reminderRules,
   sendQuotaEvents,
 } from "./notify";
-export { emailConnections, emailMessages, emailOauthStates } from "./email";
-export { aiRuns } from "./pipeline";

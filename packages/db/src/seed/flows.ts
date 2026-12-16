@@ -23,7 +23,6 @@ export interface SeedHousehold {
   id: string;
   name: string;
   timezone: string;
-  forwardingToken: string;
   cushionCents?: number;
 }
 
@@ -59,9 +58,8 @@ export async function createHousehold(
   return db.withHouseholdTx({ userId: creator.id, householdId: household.id }, async (tx) => {
     const existing = await tx.execute(sql`select 1 from households where id = ${household.id}`);
     if (existing.rows.length > 0) return false;
-    await tx.execute(sql`insert into households (id, name, timezone, forwarding_token, created_by, cushion_cents)
-      values (${household.id}, ${household.name}, ${household.timezone}, ${household.forwardingToken}, ${creator.id},
-              ${household.cushionCents ?? 50000})`);
+    await tx.execute(sql`insert into households (id, name, timezone, created_by, cushion_cents)
+      values (${household.id}, ${household.name}, ${household.timezone}, ${creator.id}, ${household.cushionCents ?? 50000})`);
     await tx.execute(sql`insert into household_members (household_id, user_id, color_role, is_creator)
       values (${household.id}, ${creator.id}, 'partnerA', true)`);
     await tx.execute(sql`insert into audit_events (household_id, actor_user_id, actor_type, action, entity_type, entity_id)

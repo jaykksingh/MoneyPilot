@@ -32,7 +32,6 @@ beforeAll(async () => {
     id: householdId,
     name: "Plan household",
     timezone: "America/New_York",
-    forwardingToken: `plan-${householdId.slice(0, 8)}`,
   });
   await acceptInvite(t.db, partner, (await inviteMember(t.db, creator, householdId, partner.email)).token);
   userId = creator.id;
@@ -85,7 +84,7 @@ async function queueAmount(itemId: string, amountDueCents: number): Promise<stri
   await worker.withJobTx(householdId, (tx) =>
     tx.execute(sql`insert into extracted_items
         (id, household_id, source, extractor_version, fields, evidence, checks, match_item_id, match_type)
-      values (${id}, ${householdId}, 'email', 'x', ${JSON.stringify(fields)}::jsonb, '[]', '{}', ${itemId}, 'update')`),
+      values (${id}, ${householdId}, 'csv', 'x', ${JSON.stringify(fields)}::jsonb, '[]', '{}', ${itemId}, 'update')`),
   );
   return id;
 }

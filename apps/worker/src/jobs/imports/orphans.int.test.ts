@@ -66,7 +66,6 @@ beforeAll(async () => {
     id: hid,
     name: "Orphans",
     timezone: "America/New_York",
-    forwardingToken: `orph-${hid.slice(0, 8)}`,
   });
 }, 240_000);
 

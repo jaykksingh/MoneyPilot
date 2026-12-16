@@ -61,7 +61,7 @@ export interface ItemInput {
   onBillsPage?: boolean;
 }
 
-export type ItemSource = "manual" | "csv" | "email" | "bank";
+export type ItemSource = "manual" | "csv" | "bank";
 
 export type OccurrenceStatus = "scheduled" | "paid" | "received" | "skipped";
 
@@ -131,7 +131,7 @@ export interface RenewalInput {
   priceChangeReviewed?: boolean;
   markedPossiblyUnused?: boolean;
   subcategory?: string | null;
-  /** An enrollment or plan-choice deadline from email (rule 8 decide by). */
+  /** An enrollment or plan-choice deadline (rule 8 decide by). */
   decisionBy?: IsoDate | null;
   /** Cancel by this date to avoid the charge (rule 8 decide by). */
   cancelBy?: IsoDate | null;

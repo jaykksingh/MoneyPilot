@@ -4,7 +4,7 @@ import { Avatar, Button, Card, ErrorBanner, Loading, Skeleton, StatusChip, TextF
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useSummary } from "../../../../lib/api/hooks";
-import { useConnections, useRemindMember, useSummaryTimeZone } from "../../../../lib/api/imports-hooks";
+import { useRemindMember, useSummaryTimeZone } from "../../../../lib/api/imports-hooks";
 import { problemMessage } from "../../../../lib/api/messages";
 import { useInvite, useResendInvite } from "../../../../lib/api/settings-hooks";
 import { useAuth } from "../../../../lib/auth/AuthProvider";
@@ -87,7 +87,6 @@ function InviteForm() {
 /** Members: avatar, name, role line, access chip, and the 2-step reminder. */
 export function MembersCard() {
   const summary = useSummary();
-  const connections = useConnections();
   const zone = useSummaryTimeZone();
   const { me } = useAuth();
   const remind = useRemindMember();
@@ -115,14 +114,10 @@ export function MembersCard() {
       <div className={styles.rows}>
         {data.members.map((member) => {
           const you = member.userId === me?.id;
-          const connection = connections.data?.find((c) => c.ownerUserId === member.userId);
           const parts = [
             member.isCreator
               ? "Created the household"
               : `Joined ${shortDateNoYear(localDate(member.joinedAt, zone))}`,
-            connection
-              ? `${connection.provider === "gmail" ? "Gmail" : "Outlook"} connected`
-              : "email not connected",
             member.mfaEnabled ? "2-step verification on" : null,
           ].filter((p): p is string => p !== null);
           return (

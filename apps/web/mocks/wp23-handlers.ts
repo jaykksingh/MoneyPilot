@@ -1,16 +1,9 @@
-// WP-23 mock API handlers: review queue, applied changes, sender rules, email connections, CSV imports,
+// WP-23 mock API handlers: review queue, applied changes, CSV imports,
 // household settings, invites, leave, privacy actions. Registered with one line in handlers.ts.
 // Shapes follow @mp/contracts where it has them and lib/api/imports-types.ts where it does not.
 import { http, HttpResponse } from "msw";
 import { API_BASE_URL } from "../lib/config";
-import type {
-  AppliedChange,
-  EmailConnection,
-  Import,
-  ReviewDecision,
-  ReviewItem,
-  SenderRule,
-} from "../lib/api/imports-types";
+import type { AppliedChange, Import, ReviewDecision, ReviewItem } from "../lib/api/imports-types";
 import { HOUSEHOLD_ID, SAM_ID } from "./identity";
 import {
   ACTIVITY,
@@ -19,7 +12,6 @@ import {
   SAFE_TO_SPEND_NOW,
   automationStats,
   csvReviewItems,
-  forwarding,
   wp23,
 } from "./wp23-data";
 import { state } from "./state";
@@ -72,7 +64,7 @@ function decide(
   const name = decided.matchType === "new" ? (fields.providerName ?? "Item") : nameFor(item);
   const change: AppliedChange = {
     id: `6d8e0003-0000-4000-8000-0000000001${item.id.slice(-2)}`,
-    origin: "email",
+    origin: "csv",
     entityType: decided.matchType === "decision" ? "task" : "recurring_item",
     entityId: item.matchItemId ?? item.id,
     entityName: name,
@@ -216,79 +208,6 @@ export const wp23Handlers = [
     return HttpResponse.json(undone);
   }),
 
-  // ---- sender rules ----------------------------------------------------------------------------
-  http.get(`${HH}/sender-rules`, () => HttpResponse.json({ data: wp23.rules })),
-  http.post(`${HH}/sender-rules`, async ({ request }) => {
-    const noKey = missingKey(request);
-    if (noKey) return noKey;
-    const body = (await request.json()) as {
-      domain: string;
-      rule: SenderRule["rule"];
-      categoryHint?: SenderRule["categoryHint"];
-    };
-    const existing = wp23.rules.find((r) => r.domain === body.domain);
-    const rule: SenderRule = existing
-      ? { ...existing, rule: body.rule }
-      : {
-          id: `6d8e0004-0000-4000-8000-${String(wp23.rules.length + 1).padStart(12, "0")}`,
-          domain: body.domain,
-          rule: body.rule,
-          categoryHint: body.categoryHint ?? null,
-          createdBy: SAM_ID,
-        };
-    wp23.rules = existing ? wp23.rules.map((r) => (r.id === rule.id ? rule : r)) : [...wp23.rules, rule];
-    return HttpResponse.json(rule, { status: existing ? 200 : 201 });
-  }),
-
-  // ---- email connections (WP-21, assumed) --------------------------------------------------------
-  http.get(`${HH}/email-connections`, () => HttpResponse.json({ data: wp23.connections })),
-  http.post(`${API}/email-connections/:provider/start`, async ({ params, request }) => {
-    const body = (await request.json().catch(() => ({}))) as { returnTo?: string };
-    // `returnTo` is an enum, never a URL (Q-173): anything else is refused, so the callback is no open redirect.
-    if (body.returnTo !== "/imports" && body.returnTo !== "/setup")
-      return problem(400, "validation_failed", "returnTo must be /imports or /setup.");
-    if (wp23.requireStepUp) return problem(403, "mfa_required", "Confirm with 2-step verification first.");
-    const provider = params.provider === "outlook" ? "outlook" : "gmail";
-    // The API redirects the browser back to the web app after the provider's consent screen. The
-    // mock skips the consent page and completes the connection here.
-    const connection: EmailConnection = {
-      id: `6d8e0005-0000-4000-8000-0000000000${wp23.connections.length + 2}`,
-      provider,
-      ownerUserId: SAM_ID,
-      maskedAddress: provider === "gmail" ? "sam•••@gmail.com" : "sam•••@outlook.com",
-      status: "connected",
-      lastCheckedAt: new Date().toISOString(),
-      backfillMonths: 13,
-      matchedCount: 0,
-      usedCount: 0,
-    };
-    wp23.connections = [...wp23.connections.filter((c) => c.ownerUserId !== SAM_ID), connection];
-    return HttpResponse.json({
-      authUrl: `${webOrigin()}${body.returnTo}?connected=${provider}`,
-    });
-  }),
-  http.post(`${API}/email-connections/:id/:action`, ({ params }) => {
-    const found = wp23.connections.find((c) => c.id === params.id);
-    if (!found) return notFound();
-    if (found.ownerUserId !== SAM_ID)
-      return problem(403, "forbidden", "Only the mailbox owner can change it.");
-    const status = params.action === "pause" ? "paused" : "connected";
-    wp23.connections = wp23.connections.map((c) => (c.id === found.id ? { ...c, status } : c));
-    return HttpResponse.json({ ...found, status });
-  }),
-  http.delete(`${API}/email-connections/:id`, ({ params }) => {
-    const found = wp23.connections.find((c) => c.id === params.id);
-    if (!found) return notFound();
-    if (found.ownerUserId !== SAM_ID)
-      return problem(403, "forbidden", "Only the mailbox owner can disconnect it.");
-    wp23.connections = wp23.connections.filter((c) => c.id !== found.id);
-    return new HttpResponse(null, { status: 204 });
-  }),
-  http.get(`${HH}/forwarding-address`, () => HttpResponse.json(forwarding())),
-  http.post(`${HH}/forwarding-address/rotate`, () => {
-    wp23.forwardingToken = "rivera-9m4";
-    return HttpResponse.json(forwarding());
-  }),
   http.get(`${HH}/automation-stats`, () => HttpResponse.json(automationStats())),
   http.post(`${HH}/members/:uid/reminders`, ({ params }) => {
     wp23.remindersSent.add(String(params.uid));
@@ -393,7 +312,6 @@ export const wp23Handlers = [
         cushionCents: wp23.household.cushionCents,
         primaryIncomeItemId: null,
         plan: "free",
-        forwardingToken: wp23.forwardingToken,
         deletionScheduledFor: null,
         version: 1,
         createdAt: stamp(),
@@ -438,7 +356,6 @@ export const wp23Handlers = [
       cushionCents: wp23.household.cushionCents,
       primaryIncomeItemId: wp23.household.primaryIncomeItemId,
       plan: "family_plus",
-      forwardingToken: wp23.forwardingToken,
       deletionScheduledFor: wp23.deletionScheduledFor,
       version: 2,
       createdAt: "2026-10-20T14:00:00Z",

@@ -23,7 +23,6 @@ export const Household = z
     cushionCents: Cents,
     primaryIncomeItemId: Uuid.nullable(),
     plan: z.enum(["free", "family_plus"]),
-    forwardingToken: z.string().describe("Local part of the household's forwarding address"),
     deletionScheduledFor: Timestamp.nullable(),
     version: Version,
     createdAt: Timestamp,
@@ -118,7 +117,6 @@ export const HouseholdSummary = z
       proposalsPending: z.number().int().min(0),
     }),
     entitlements: Entitlements,
-    connections: z.object({ emailConnections: z.number().int().min(0) }),
   })
   .meta({ id: "HouseholdSummary" });
 export type HouseholdSummary = z.infer<typeof HouseholdSummary>;

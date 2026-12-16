@@ -43,7 +43,6 @@ async function household(label: string) {
     id,
     name: `Imports ${label}`,
     timezone: "America/New_York",
-    forwardingToken: `imp-${id.slice(0, 8)}`,
   });
   await acceptInvite(t.db, partner, (await inviteMember(t.db, creator, id, partner.email)).token);
   return {
@@ -365,9 +364,9 @@ describe("a detected item reaches the household only through review", () => {
     try {
       rowId = await worker.withJobTx(hid, async (tx) => {
         const res = await tx.execute<{ id: string }>(sql`insert into extracted_items
-            (household_id, source, extractor_version, fields, evidence, checks, message_meta, match_type, state)
+            (household_id, source, extractor_version, fields, evidence, checks, match_type, state)
           values (${hid}, 'csv', 'csv.v1', ${JSON.stringify(fields)}::jsonb,
-            '[{"field":"providerName","quote":"OAKWOOD APARTMENTS RENT"}]'::jsonb, '{}'::jsonb, null, 'new', 'queued')
+            '[{"field":"providerName","quote":"OAKWOOD APARTMENTS RENT"}]'::jsonb, '{}'::jsonb, 'new', 'queued')
           returning id`);
         return res.rows[0]?.id ?? "";
       });
@@ -428,7 +427,6 @@ describe("rate limit", () => {
         id,
         name: "Rate household",
         timezone: "America/New_York",
-        forwardingToken: `rate-${id.slice(0, 8)}`,
       });
       const headers = await limited.as(creator.authSubject, { claims: { email: creator.email } });
       const post = () =>

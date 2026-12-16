@@ -24,16 +24,11 @@ export function familyPlusPrice(period: BillingPeriod): { price: string; per: st
       };
 }
 
-export const FREE_FEATURES = [
-  "One household",
-  "Bills calendar",
-  "Manual entry and CSV import",
-  "Your own forwarding address",
-] as const;
+export const FREE_FEATURES = ["One household", "Bills calendar", "Manual entry and CSV import"] as const;
 
 export const PLUS_FEATURES = [
   "Everything in Free",
-  "Gmail and Outlook connection, read-only",
+  "Repeating bills found from every statement",
   "Unlimited bills and renewals",
   "Goals and planned expenses",
   "Reminders and renewal alerts",

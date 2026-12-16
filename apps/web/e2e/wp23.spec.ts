@@ -1,6 +1,6 @@
-// WP-23: Email & imports, Members & privacy and household setup. Functional flows, axe, and pixel
+// WP-23: Imports, Members & privacy and household setup. Functional flows, axe, and pixel
 // snapshots at 1440, 1024 and 390 next to the canvas frames they match:
-//   Web · Email & imports (review queue)  → imports-*.png
+//   Web · Imports (review queue)  → imports-*.png
 //   Web · Members & privacy               → household-*.png
 //   Mobile · Household setup              → setup-*.png
 import AxeBuilder from "@axe-core/playwright";
@@ -23,7 +23,7 @@ for (const width of WIDTHS) {
   test.describe(`at ${width}`, () => {
     test.use({ viewport: { width, height: HEIGHT } });
 
-    test("Email & imports", async ({ page }) => {
+    test("Imports", async ({ page }) => {
       await openApp(page, "/imports");
       await waitForImports(page);
       await expectNoHorizontalScroll(page);
@@ -49,7 +49,7 @@ for (const width of WIDTHS) {
 test.describe("states", () => {
   test.use({ viewport: { width: 1440, height: HEIGHT } });
 
-  test("Email & imports, all caught up", async ({ page }) => {
+  test("Imports, all caught up", async ({ page }) => {
     await openApp(page, "/imports", { scenario: "empty" });
     await page.getByText("All caught up. New bills and renewals will appear here as they arrive.").waitFor();
     await page.getByText("92%").waitFor();
@@ -82,7 +82,7 @@ test.describe("flows", () => {
     await waitForImports(page);
     const nav = page
       .getByRole("navigation")
-      .getByRole("link", { name: /Email & imports/ })
+      .getByRole("link", { name: /Imports/ })
       .first();
     await expect(nav).toContainText("4");
     await page
@@ -137,20 +137,20 @@ for (const width of [1440, 390]) {
   test.describe(`axe at ${width}`, () => {
     test.use({ viewport: { width, height: HEIGHT } });
 
-    test("Email & imports", async ({ page }) => {
+    test("Imports", async ({ page }) => {
       await openApp(page, "/imports");
       await waitForImports(page);
       await expectNoViolations(page);
     });
 
-    test("Email & imports, empty and dialogs", async ({ page }) => {
+    test("Imports, empty and dialogs", async ({ page }) => {
       await openApp(page, "/imports", { scenario: "empty" });
       await page
         .getByText("All caught up. New bills and renewals will appear here as they arrive.")
         .waitFor();
       await expectNoViolations(page);
-      await page.getByRole("button", { name: /Manage watched senders/ }).click();
-      await page.getByRole("dialog").getByRole("switch").first().waitFor();
+      await page.getByRole("button", { name: /Upload new/ }).click();
+      await page.getByRole("dialog").waitFor();
       await expectNoViolations(page);
     });
 

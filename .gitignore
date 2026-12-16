@@ -14,31 +14,6 @@ playwright-report/
 .env.*
 !.env.example
 
-# AI agent files and folders (kept local only)
-.claude/
-.agents/
-.codex/
-.cursor/
-.cursorrules
-.windsurf/
-.windsurfrules
-.aider*
-.gemini/
-.copilot/
-.clinerules
-.roo/
-.continue/
-.github/copilot-instructions.md
-.github/agents/
-.github/prompts/
-.github/instructions/
-.github/chatmodes/
-AGENTS.md
-CLAUDE.md
-CLAUDE.local.md
-GEMINI.md
-docs/agents/
-
 # Supabase CLI local state (linked project ref, CLI version)
 supabase/.temp/
 
@@ -50,9 +25,6 @@ supabase/.temp/
 *.p12
 *.pfx
 *service-account*.json
-
-# Live eval reports and recordings of external corpora (WP-11); only the offline report is committed
-packages/ai/evals/reports/latest-live.*
 
 # OAuth / cloud credential files: never commit (values go in .env.local)
 client_secret*.json

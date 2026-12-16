@@ -37,10 +37,8 @@ function source(task: Task, owners: Owners): string {
     case "engine":
       // The canvas drops "Suggested by MoneyPilot" when the task completes itself.
       return task.autoCompleteRule
-        ? "Completes itself if the bill arrives by email"
+        ? "Completes itself when the bill shows up in a statement"
         : "Suggested by MoneyPilot";
-    case "email":
-      return "From email";
     case "renewal":
       return "Renewal reminder";
     case "setup":
@@ -71,7 +69,7 @@ function TaskRow({
   const due = task.completed
     ? `Done ${task.completedAt ? shortDate(task.completedAt.slice(0, 10), today) : ""}`.trim()
     : (task.dueHint ?? (task.dueOn ? shortDate(task.dueOn, today, { weekday: true }) : "No date"));
-  const href = task.source === "renewal" || task.source === "email" ? "/renewals" : "/bills";
+  const href = task.source === "renewal" ? "/renewals" : "/bills";
   return (
     <li className={styles.row}>
       <Checkbox

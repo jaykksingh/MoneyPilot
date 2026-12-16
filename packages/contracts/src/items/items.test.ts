@@ -63,7 +63,7 @@ describe("items contracts", () => {
   it("does not let a client name the source of an item (G1 M-2)", () => {
     expect(CreateItem.safeParse({ ...bill, source: "csv" }).success).toBe(false);
     expect(CreateItem.safeParse({ ...bill, source: "manual" }).success).toBe(false);
-    expect(PatchItem.safeParse({ source: "email" }).success).toBe(false);
+    expect(PatchItem.safeParse({ source: "csv" }).success).toBe(false);
   });
 
   it("caps every money field at $1 billion (G1 L-2)", () => {

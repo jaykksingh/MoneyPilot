@@ -43,7 +43,7 @@ const update = mode === "update" ? " --update-snapshots" : "";
 const script = `
 set -euo pipefail
 mkdir -p /work
-tar -C /src --exclude=node_modules --exclude=.git --exclude=.claude --exclude=.turbo --exclude=.next \\
+tar -C /src --exclude=node_modules --exclude=.git --exclude=.turbo --exclude=.next \\
   --exclude=test-results --exclude=playwright-report -cf - . | tar -C /work -xf -
 cd /work
 corepack enable

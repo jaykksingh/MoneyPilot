@@ -2,7 +2,7 @@
 // and occurrences, from design/fixtures/rivera-household.json. Run after `seedFixture` (members first).
 // Rows are written as the household creator through mp_api, the way the API would write them.
 //
-// Mapping decisions (see docs/agents/QUESTIONS.md Q-050 to Q-054):
+// Mapping decisions (questions Q-050 to Q-054):
 // - Every renewal is a recurring item (BACKEND_PLAN §7.5). r-car is the existing car insurance item
 //   (b-carins); the other eight are renewal-only items with `on_bills_page = false` (Q-020).
 // - Past occurrences (due on or before the balance date) are marked paid/received: the household's
@@ -55,7 +55,7 @@ function optInt(value: unknown, path: string): number | null {
 
 export type ItemKind =
   "bill" | "subscription" | "insurance" | "membership" | "registration" | "loan" | "income" | "other";
-type ItemSource = "manual" | "csv" | "email" | "bank";
+type ItemSource = "manual" | "csv" | "bank";
 
 export interface SeedItem {
   fixtureId: string;
@@ -70,7 +70,7 @@ export interface SeedItem {
   /** Estimated items: amounts oldest to newest (the last three become amount history). */
   historyCents: number[];
   schedule: Schedule;
-  /** The primary source, and the other sources the item was also seen in (`email+csv`). */
+  /** The primary source, and the other sources the item was also seen in (`csv+bank`). */
   source: ItemSource;
   extraSources: ItemSource[];
   paidFrom: "account" | "payroll";
@@ -138,10 +138,10 @@ function categoryFor(id: string, kind: ItemKind): string {
   return "other";
 }
 
-/** `email+csv` → primary `email`, extra `csv`. */
+/** `csv+bank` → primary `csv`, extra `bank`. */
 function sources(value: unknown, path: string): { source: ItemSource; extra: ItemSource[] } {
   const parts = str(value, path).split("+");
-  const ok = (s: string): s is ItemSource => ["manual", "csv", "email", "bank"].includes(s);
+  const ok = (s: string): s is ItemSource => ["manual", "csv", "bank"].includes(s);
   const all = parts.filter(ok);
   const [first, ...extra] = all;
   if (!first || all.length !== parts.length) throw new Error(`fixture: ${path} has an unknown source`);
@@ -408,7 +408,7 @@ async function insertHistory(tx: Tx, householdId: string, today: string, item: S
 /**
  * Idempotent: a household whose primary income is set (the last step) is left alone.
  *
- * Rows are written by the role that owns each source (G1 M-2, Q-050): the fixture's CSV and email items and
+ * Rows are written by the role that owns each source (G1 M-2, Q-050): the fixture’s CSV items and
  * history, the goals and the CSV balance as mp_worker (mp_api may only insert hand-entered rows, and has no
  * write access to goals until WP-13); planned expenses, the primary income, occurrences and their paid
  * marks as the household creator through mp_api.

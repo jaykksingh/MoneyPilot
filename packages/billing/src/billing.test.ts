@@ -68,7 +68,6 @@ describe("entitlements", () => {
       partnerSharing: "plus",
       goals: "plus",
       reminders: "plus",
-      emailConnections: "plus",
       renewalAlerts: "plus",
       unlimitedItems: "plus",
     });

@@ -24,7 +24,6 @@ import {
   type ColumnMapping,
   type RecurringCandidate,
 } from "@mp/detection";
-import { decideExtraction } from "@mp/review-rules";
 import * as repo from "./repo";
 import type { ImportFileStore } from "./storage";
 
@@ -212,7 +211,7 @@ async function detectAndQueue(
       importId: job.importId,
       fields,
       evidence: [{ field: "providerName", quote: (c.latestDescription || c.displayName).slice(0, 140) }],
-      checks: checksFor(c, match ? items.find((i) => i.id === match.itemId) : undefined, fields),
+      checks: checksFor(c, match ? items.find((i) => i.id === match.itemId) : undefined),
       matchItemId: match?.itemId ?? null,
       matchType: match ? "update" : "new",
     });
@@ -222,33 +221,10 @@ async function detectAndQueue(
 }
 
 /**
- * The detection facts the review card may show, plus the auto-apply verdict. A CSV match goes through the same
- * policy as email (`decideExtraction`) with honest signals: an uploaded file has no authenticated sender and no
- * provider-domain match, so the policy sends every CSV change to a person (Q-142).
+ * The detection facts the review card may show, plus the verdict. Nothing found in a statement changes the plan
+ * by itself: every finding waits for a person (Q-142).
  */
-function checksFor(
-  c: RecurringCandidate,
-  matched: { amountType: "fixed" | "estimated" | "statement"; amountCents: number | null } | undefined,
-  fields: ExtractedFields,
-): object {
-  const decision = decideExtraction({
-    outcome: { status: "ok", validation: { ok: true, advisoryFields: [] } },
-    authentication: { dmarcAligned: false },
-    injectionSuspected: false,
-    domainMatch: false,
-    matchedItemConfirmed: matched !== undefined,
-    senderFirstSeen: true,
-    autoApplyEnabled: true,
-    fields,
-    item: matched
-      ? {
-          amountType: matched.amountType,
-          expectedAmountCents: matched.amountCents,
-          expectedDate: c.nextExpected,
-          renewal: null,
-        }
-      : null,
-  });
+function checksFor(c: RecurringCandidate, matched: { amountType: string } | undefined): object {
   return {
     csv: {
       key: c.key,
@@ -262,10 +238,9 @@ function checksFor(
       firstSeen: c.firstSeen,
       lastSeen: c.lastSeen,
     },
-    // CSV rows are always reviewed by a person, whatever the policy says (it cannot say auto_apply here).
     decision: {
       action: "review",
-      reasons: decision.action === "review" ? decision.reasons : ["csv_never_auto"],
+      reasons: matched ? ["statement_always_reviewed"] : ["statement_always_reviewed", "no_matched_item"],
     },
   };
 }

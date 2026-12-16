@@ -1,9 +1,8 @@
-// Turns a reviewed extraction into changes to items. Pure: the service applies the plan through the WP-06
+// Turns a reviewed statement finding into changes to items. Pure: the service applies the plan through the WP-06
 // items service, so ownership rules, version checks and occurrence rebuilds all stay in one place.
 // No number is computed here: amounts and dates are copied from the (validated, possibly edited) fields.
 // Types only: this package never imports contracts at run time (dependency-cruiser enforces it).
 import type { CreateItem, ExtractedFields, RenewalDetails, Schedule } from "@mp/contracts";
-import type { AutoApplyChange } from "./decide";
 
 /** The part of the matched item a plan needs (from the items service's `Item`). */
 export interface PlanItem {
@@ -73,22 +72,6 @@ export function planUpdate(
     };
   }
   return { amountCents, occurrenceActual, renewal };
-}
-
-export interface AutoApplyPlan {
-  /** The only thing auto-apply writes: the actual amount on the occurrence due on `dueDate`. */
-  occurrenceActual: { dueDate: string; amountCents: number } | null;
-}
-
-/**
- * What an AUTO-applied change may write: a strict subset of `planUpdate`. An estimate replaced by an actual sets
- * the actual on the matching occurrence; an identical notice writes nothing. Renewal fields, the item amount,
- * owner and status are never touched without a person (M2).
- */
-export function planAutoApply(change: AutoApplyChange, f: ExtractedFields): AutoApplyPlan {
-  if (change === "identical_notice") return { occurrenceActual: null };
-  if (f.dueDate === null || f.amountDueCents === null) return { occurrenceActual: null };
-  return { occurrenceActual: { dueDate: f.dueDate, amountCents: f.amountDueCents } };
 }
 
 export type NewItemResult =

@@ -13,7 +13,7 @@ import { HouseholdScreen } from "./HouseholdScreen";
 
 async function loaded() {
   await screen.findByText("Our promises");
-  await screen.findByText("Email scan: 214 matched, 23 used");
+  await screen.findByText("Statement read: 13 repeating items found");
 }
 
 beforeEach(() => {
@@ -38,20 +38,18 @@ describe("Members & privacy", () => {
     expect(screen.queryByText(/\$7\.99/)).toBeNull();
     expect(screen.getByText("Renews Nov 26. Covers both of you.")).toBeTruthy();
 
-    expect(screen.getByText("Created the household · Gmail connected · 2-step verification on")).toBeTruthy();
-    expect(screen.getByText("Joined Oct 26 · email not connected")).toBeTruthy();
+    expect(screen.getByText("Created the household · 2-step verification on")).toBeTruthy();
+    expect(screen.getByText("Joined Oct 26")).toBeTruthy();
     expect(screen.getByText("Full access")).toBeTruthy();
     expect(screen.getByText("2-step verification off")).toBeTruthy();
 
-    expect(screen.getByText("Gmail · sam•••@gmail.com")).toBeTruthy();
-    expect(screen.getByText("Only Jordan can connect it, from Jordan’s own login")).toBeTruthy();
-    expect(screen.getByText("rivera-7k2@in.moneypilot.app · 1 email received")).toBeTruthy();
+    expect(screen.getByText("Bank CSV imports")).toBeTruthy();
     expect(screen.getByText("Not available yet. Nothing is connected.")).toBeTruthy();
 
     expect(screen.getByRole("heading", { name: "What Jordan can see from your data" })).toBeTruthy();
     const switches = screen.getAllByRole("switch");
     expect(switches.map((s) => s.getAttribute("aria-checked"))).toEqual(["true", "true", "false"]);
-    expect(screen.getByText(/Jordan never sees your inbox/)).toBeTruthy();
+    expect(screen.getByText(/Jordan never sees your statement files/)).toBeTruthy();
 
     expect(screen.getByText("Jordan joined the household")).toBeTruthy();
     expect(screen.getByText("MoneyPilot · Oct 27, 8:58 AM")).toBeTruthy();
@@ -62,9 +60,9 @@ describe("Members & privacy", () => {
     const user = userEvent.setup();
     renderApp(<HouseholdScreen />);
     await loaded();
-    const address = screen.getByRole("switch", { name: "My connected email address" });
+    const address = screen.getByRole("switch", { name: "The last 4 digits of my accounts" });
     await user.click(address);
-    await waitFor(() => expect(wp23.sharing.connectedAddress).toBe(true));
+    await waitFor(() => expect(wp23.sharing.accountLast4).toBe(true));
     expect(address.getAttribute("aria-checked")).toBe("true");
   });
 
@@ -136,28 +134,6 @@ describe("Members & privacy", () => {
     expect(screen.getByText("Enter an amount, like $500.")).toBeTruthy();
     expect(wp23.household.cushionCents).toBe(50000);
   });
-
-  it("disconnects only after a confirm, and only for the mailbox owner", async () => {
-    const user = userEvent.setup();
-    renderApp(<HouseholdScreen />);
-    await loaded();
-    expect(screen.getAllByRole("button", { name: "Disconnect" })).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: "Disconnect" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(wp23.connections).toHaveLength(1);
-    await user.click(within(dialog).getByRole("button", { name: "Disconnect" }));
-    await waitFor(() => expect(wp23.connections).toHaveLength(0));
-  });
-
-  it("shows a broken inbox as needing a reconnect, not as connected", async () => {
-    wp23.connections = wp23.connections.map((c) => ({ ...c, status: "error" as const }));
-    renderApp(<HouseholdScreen />);
-    await loaded();
-    expect(screen.getByText("Needs reconnecting")).toBeTruthy();
-    expect(screen.queryByText("Connected")).toBeNull();
-    expect(screen.getByRole("link", { name: "Reconnect" }).getAttribute("href")).toBe("/imports");
-    expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
-  });
 });
 
 describe("loading, error and empty states (§5.3)", () => {
@@ -165,13 +141,11 @@ describe("loading, error and empty states (§5.3)", () => {
   const fail = (path: string) =>
     server.use(http.get(`${H}${path}`, () => new HttpResponse(null, { status: 500 })));
 
-  it("sharing, forwarding, income and activity failures each say so and can be retried", async () => {
+  it("sharing, income and activity failures each say so and can be retried", async () => {
     fail("/sharing");
-    fail("/forwarding-address");
     fail("/items");
     renderApp(<HouseholdScreen />);
     expect(await screen.findByText("We couldn’t load these settings.")).toBeTruthy();
-    expect(await screen.findByText("We couldn’t load the address. Try again.")).toBeTruthy();
     expect(await screen.findByText("We couldn’t load your income items.")).toBeTruthy();
     // No misleading "Add an income first" when the real problem is a failed load.
     expect(screen.queryByRole("option", { name: "Add an income first" })).toBeNull();
@@ -197,7 +171,6 @@ describe("Idempotency-Key", () => {
       "/households",
       "/households/5f0c2b9e-3c1d-4a77-9a3e-0000000000a1/invites",
       "/households/5f0c2b9e-3c1d-4a77-9a3e-0000000000a1/items",
-      "/households/5f0c2b9e-3c1d-4a77-9a3e-0000000000a1/sender-rules",
     ]) {
       const res = await fetch(`${API_BASE_URL}/v1${path}`, { method: "POST", body: "{}" });
       expect(res.status, path).toBe(400);

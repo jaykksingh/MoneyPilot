@@ -8,7 +8,7 @@ import { Cents, IsoDate, Uuid } from "../common";
 /** A member's user id, `both` or `split`. */
 const OwnerKey = z.string().min(1).max(64);
 const OccurrenceStatus = z.enum(["scheduled", "paid", "received", "skipped"]);
-const ItemSource = z.enum(["manual", "csv", "email", "bank"]);
+const ItemSource = z.enum(["manual", "csv", "bank"]);
 
 /** `?asOf=` on the read endpoints. Default: the household's local today. */
 const AsOfQuery = z.object({ asOf: IsoDate.optional() });

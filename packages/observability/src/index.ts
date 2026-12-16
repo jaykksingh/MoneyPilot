@@ -2,8 +2,8 @@ import pino from "pino";
 import type { DestinationStream, Logger } from "pino";
 
 /**
- * Field names that must never reach logs (CLAUDE.md hard rule 8): credentials, contact details,
- * names, money and free text from emails or bank files. Matched at the root and two levels deep.
+ * Field names that must never reach logs (HARD_RULES.md rule 8): credentials, contact details,
+ * names, money and free text from bank files. Matched at the root and two levels deep.
  */
 export const SENSITIVE_KEYS = [
   // credentials
@@ -54,7 +54,7 @@ export const SENSITIVE_KEYS = [
   "savedCents",
   "monthlyCents",
   "accountNumber",
-  // free text from emails and imports
+  // free text from imports
   "description",
   "subject",
   "body",

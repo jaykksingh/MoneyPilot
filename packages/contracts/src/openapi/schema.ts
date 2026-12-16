@@ -2335,115 +2335,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/households/{hid}/sender-rules": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** The household's watch and ignore sender rules */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          hid: string;
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Default Response */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["SenderRuleList"];
-          };
-        };
-        /** @description Client error (RFC 9457 problem details) */
-        "4XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description Server error (RFC 9457 problem details) */
-        "5XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    /** Watch or ignore a sender domain (changes the rule when the domain already has one) */
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          hid: string;
-        };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": components["schemas"]["PutSenderRuleInput"];
-        };
-      };
-      responses: {
-        /** @description Default Response */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["SenderRule"];
-          };
-        };
-        /** @description Default Response */
-        201: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["SenderRule"];
-          };
-        };
-        /** @description Client error (RFC 9457 problem details) */
-        "4XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description Server error (RFC 9457 problem details) */
-        "5XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/v1/households/{hid}/goals": {
     parameters: {
       query?: never;
@@ -4901,347 +4792,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/v1/households/{hid}/email-connections": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Connected mailboxes of the household (masked; no tokens) */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          hid: string;
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Default Response */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["EmailConnectionList"];
-          };
-        };
-        /** @description Client error (RFC 9457 problem details) */
-        "4XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description Server error (RFC 9457 problem details) */
-        "5XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/email-connections/{provider}/start": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Start connecting a mailbox: returns the provider's consent URL (step-up MFA) */
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          provider: components["schemas"]["EmailProviderIdInput"];
-        };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": components["schemas"]["StartEmailConnectionBodyInput"];
-        };
-      };
-      responses: {
-        /** @description Default Response */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["EmailAuthUrl"];
-          };
-        };
-        /** @description Client error (RFC 9457 problem details) */
-        "4XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description Server error (RFC 9457 problem details) */
-        "5XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/email-connections/{provider}/callback": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** OAuth redirect target: stores the sealed token, then redirects to the web app */
-    get: {
-      parameters: {
-        query?: {
-          code?: string;
-          state?: string;
-          error?: string;
-          error_description?: string;
-        };
-        header?: never;
-        path: {
-          provider: components["schemas"]["EmailProviderIdInput"];
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Redirect to {returnTo}?connected=<provider> or ?connect_error=<code> */
-        302: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content?: never;
-        };
-        /** @description Client error (RFC 9457 problem details) */
-        "4XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description Server error (RFC 9457 problem details) */
-        "5XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/email-connections/{id}/pause": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Pause checking this mailbox (owner only) */
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          id: string;
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Default Response */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["EmailConnection"];
-          };
-        };
-        /** @description Client error (RFC 9457 problem details) */
-        "4XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description Server error (RFC 9457 problem details) */
-        "5XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/email-connections/{id}/resume": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Resume checking this mailbox (owner only) */
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          id: string;
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Default Response */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["EmailConnection"];
-          };
-        };
-        /** @description Client error (RFC 9457 problem details) */
-        "4XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description Server error (RFC 9457 problem details) */
-        "5XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/v1/email-connections/{id}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    /** Disconnect: revoke at the provider, stop the watch and delete the token (owner only) */
-    delete: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          id: string;
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Disconnected */
-        204: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content?: never;
-        };
-        /** @description Client error (RFC 9457 problem details) */
-        "4XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description Server error (RFC 9457 problem details) */
-        "5XX": {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5460,15 +5010,6 @@ export interface components {
           /** @description False: the feature is read-only on this plan (writes answer entitlement_required) */
           write: boolean;
         };
-        emailConnections: {
-          /**
-           * @description A downgrade never hides data
-           * @constant
-           */
-          read: true;
-          /** @description False: the feature is read-only on this plan (writes answer entitlement_required) */
-          write: boolean;
-        };
         renewalAlerts: {
           /**
            * @description A downgrade never hides data
@@ -5524,8 +5065,6 @@ export interface components {
       primaryIncomeItemId: string | null;
       /** @enum {string} */
       plan: "free" | "family_plus";
-      /** @description Local part of the household's forwarding address */
-      forwardingToken: string;
       deletionScheduledFor: string | null;
       version: number;
       /** Format: date-time */
@@ -5597,9 +5136,6 @@ export interface components {
         proposalsPending: number;
       };
       entitlements: components["schemas"]["EntitlementsInput"];
-      connections: {
-        emailConnections: number;
-      };
     };
     ScheduleInput:
       | {
@@ -5727,7 +5263,7 @@ export interface components {
       /** @enum {string} */
       status: "active" | "paused" | "ended" | "pending_review";
       /** @enum {string} */
-      source: "manual" | "csv" | "email" | "bank";
+      source: "manual" | "csv" | "bank";
       accountLast4: string | null;
       /** @enum {string} */
       paidFrom: "account" | "payroll";
@@ -5847,7 +5383,7 @@ export interface components {
       /** @description Integer cents */
       amountCents: number;
       /** @enum {string} */
-      source: "manual" | "csv" | "email" | "bank";
+      source: "manual" | "csv" | "bank";
     };
     AmountHistoryInput: {
       data: components["schemas"]["AmountHistoryEntryInput"][];
@@ -6450,7 +5986,7 @@ export interface components {
       /** @description Integer cents */
       annualIncreaseCents: number;
       markedPossiblyUnused: boolean;
-      sources: ("manual" | "csv" | "email" | "bank")[];
+      sources: ("manual" | "csv" | "bank")[];
       foundAutomatically: boolean;
     };
     RenewalListInput: {
@@ -6553,12 +6089,6 @@ export interface components {
       field: string;
       quote: string;
     };
-    ReviewMessageInput: {
-      fromDomain: string;
-      subject: string | null;
-      /** Format: date-time */
-      receivedAt: string;
-    };
     ReviewEffectInput: {
       summary: string;
       planDelta: {
@@ -6570,13 +6100,12 @@ export interface components {
       /** Format: uuid */
       id: string;
       /** @enum {string} */
-      source: "email" | "csv";
+      source: "csv";
       /** @enum {string} */
       state: "queued" | "auto_applied" | "confirmed" | "edited" | "ignored" | "expired";
       /** @enum {string} */
       matchType: "new" | "update" | "decision" | "duplicate";
       matchItemId: string | null;
-      message: components["schemas"]["ReviewMessageInput"] | null;
       fields: components["schemas"]["ExtractedFieldsInput"];
       evidence: components["schemas"]["EvidenceQuoteInput"][];
       evidenceStale: boolean;
@@ -6650,7 +6179,7 @@ export interface components {
       /** Format: uuid */
       id: string;
       /** @enum {string} */
-      origin: "email" | "csv" | "proposal" | "user" | "engine";
+      origin: "csv" | "proposal" | "user" | "engine";
       entityType: string;
       /** Format: uuid */
       entityId: string;
@@ -6680,52 +6209,6 @@ export interface components {
         /** @description Integer cents */
         safeToSpendCents: number;
       } | null;
-    };
-    SenderRuleInput: {
-      /** Format: uuid */
-      id: string;
-      domain: string;
-      /** @enum {string} */
-      rule: "watch" | "ignore";
-      categoryHint:
-        | (
-            | "housing"
-            | "utilities"
-            | "childcare"
-            | "transport"
-            | "debt"
-            | "subscription"
-            | "insurance"
-            | "membership"
-            | "vehicle_home"
-            | "income"
-            | "other"
-          )
-        | null;
-      createdBy: string | null;
-    };
-    PutSenderRuleInput: {
-      domain: string;
-      /** @enum {string} */
-      rule: "watch" | "ignore";
-      categoryHint?:
-        | (
-            | "housing"
-            | "utilities"
-            | "childcare"
-            | "transport"
-            | "debt"
-            | "subscription"
-            | "insurance"
-            | "membership"
-            | "vehicle_home"
-            | "income"
-            | "other"
-          )
-        | null;
-    };
-    SenderRuleListInput: {
-      data: components["schemas"]["SenderRuleInput"][];
     };
     AutomationStatsInput: {
       percent: number;
@@ -7357,45 +6840,6 @@ export interface components {
       alsoNotifyPartner: boolean;
     };
     ItemReminderRuleInput: components["schemas"]["ReminderRuleInput"] | null;
-    /** @enum {string} */
-    EmailProviderIdInput: "gmail" | "outlook";
-    /** @enum {string} */
-    EmailReturnToInput: "/imports" | "/setup";
-    /** @enum {string} */
-    EmailConnectErrorInput:
-      | "access_denied"
-      | "invalid_state"
-      | "exchange_failed"
-      | "scope_missing"
-      | "already_connected"
-      | "no_household"
-      | "unavailable";
-    StartEmailConnectionBodyInput: {
-      returnTo: components["schemas"]["EmailReturnToInput"];
-    };
-    EmailAuthUrlInput: {
-      /** Format: uri */
-      authUrl: string;
-    };
-    /** @enum {string} */
-    EmailConnectionStatusInput: "connected" | "paused" | "error";
-    EmailConnectionInput: {
-      /** Format: uuid */
-      id: string;
-      provider: components["schemas"]["EmailProviderIdInput"];
-      /** Format: uuid */
-      ownerUserId: string;
-      maskedAddress: string;
-      status: components["schemas"]["EmailConnectionStatusInput"];
-      lastCheckedAt: string | null;
-      backfillMonths: number;
-      matchedCount: number;
-      usedCount: number;
-    };
-    EmailConnectionListInput: {
-      data: components["schemas"]["EmailConnectionInput"][];
-      nextCursor: string | null;
-    };
     ProblemField: {
       /**
        * @description Where the invalid value was sent
@@ -7615,15 +7059,6 @@ export interface components {
           /** @description False: the feature is read-only on this plan (writes answer entitlement_required) */
           write: boolean;
         };
-        emailConnections: {
-          /**
-           * @description A downgrade never hides data
-           * @constant
-           */
-          read: true;
-          /** @description False: the feature is read-only on this plan (writes answer entitlement_required) */
-          write: boolean;
-        };
         renewalAlerts: {
           /**
            * @description A downgrade never hides data
@@ -7679,8 +7114,6 @@ export interface components {
       primaryIncomeItemId: string | null;
       /** @enum {string} */
       plan: "free" | "family_plus";
-      /** @description Local part of the household's forwarding address */
-      forwardingToken: string;
       deletionScheduledFor: string | null;
       version: number;
       /** Format: date-time */
@@ -7752,9 +7185,6 @@ export interface components {
         proposalsPending: number;
       };
       entitlements: components["schemas"]["Entitlements"];
-      connections: {
-        emailConnections: number;
-      };
     };
     Schedule:
       | {
@@ -7882,7 +7312,7 @@ export interface components {
       /** @enum {string} */
       status: "active" | "paused" | "ended" | "pending_review";
       /** @enum {string} */
-      source: "manual" | "csv" | "email" | "bank";
+      source: "manual" | "csv" | "bank";
       accountLast4: string | null;
       /** @enum {string} */
       paidFrom: "account" | "payroll";
@@ -8002,7 +7432,7 @@ export interface components {
       /** @description Integer cents */
       amountCents: number;
       /** @enum {string} */
-      source: "manual" | "csv" | "email" | "bank";
+      source: "manual" | "csv" | "bank";
     };
     AmountHistory: {
       data: components["schemas"]["AmountHistoryEntry"][];
@@ -8605,7 +8035,7 @@ export interface components {
       /** @description Integer cents */
       annualIncreaseCents: number;
       markedPossiblyUnused: boolean;
-      sources: ("manual" | "csv" | "email" | "bank")[];
+      sources: ("manual" | "csv" | "bank")[];
       foundAutomatically: boolean;
     };
     RenewalList: {
@@ -8708,12 +8138,6 @@ export interface components {
       field: string;
       quote: string;
     };
-    ReviewMessage: {
-      fromDomain: string;
-      subject: string | null;
-      /** Format: date-time */
-      receivedAt: string;
-    };
     ReviewEffect: {
       summary: string;
       planDelta: {
@@ -8725,13 +8149,12 @@ export interface components {
       /** Format: uuid */
       id: string;
       /** @enum {string} */
-      source: "email" | "csv";
+      source: "csv";
       /** @enum {string} */
       state: "queued" | "auto_applied" | "confirmed" | "edited" | "ignored" | "expired";
       /** @enum {string} */
       matchType: "new" | "update" | "decision" | "duplicate";
       matchItemId: string | null;
-      message: components["schemas"]["ReviewMessage"] | null;
       fields: components["schemas"]["ExtractedFields"];
       evidence: components["schemas"]["EvidenceQuote"][];
       evidenceStale: boolean;
@@ -8805,7 +8228,7 @@ export interface components {
       /** Format: uuid */
       id: string;
       /** @enum {string} */
-      origin: "email" | "csv" | "proposal" | "user" | "engine";
+      origin: "csv" | "proposal" | "user" | "engine";
       entityType: string;
       /** Format: uuid */
       entityId: string;
@@ -8835,52 +8258,6 @@ export interface components {
         /** @description Integer cents */
         safeToSpendCents: number;
       } | null;
-    };
-    SenderRule: {
-      /** Format: uuid */
-      id: string;
-      domain: string;
-      /** @enum {string} */
-      rule: "watch" | "ignore";
-      categoryHint:
-        | (
-            | "housing"
-            | "utilities"
-            | "childcare"
-            | "transport"
-            | "debt"
-            | "subscription"
-            | "insurance"
-            | "membership"
-            | "vehicle_home"
-            | "income"
-            | "other"
-          )
-        | null;
-      createdBy: string | null;
-    };
-    PutSenderRule: {
-      domain: string;
-      /** @enum {string} */
-      rule: "watch" | "ignore";
-      categoryHint?:
-        | (
-            | "housing"
-            | "utilities"
-            | "childcare"
-            | "transport"
-            | "debt"
-            | "subscription"
-            | "insurance"
-            | "membership"
-            | "vehicle_home"
-            | "income"
-            | "other"
-          )
-        | null;
-    };
-    SenderRuleList: {
-      data: components["schemas"]["SenderRule"][];
     };
     AutomationStats: {
       percent: number;
@@ -9512,45 +8889,6 @@ export interface components {
       alsoNotifyPartner: boolean;
     };
     ItemReminderRule: components["schemas"]["ReminderRule"] | null;
-    /** @enum {string} */
-    EmailProviderId: "gmail" | "outlook";
-    /** @enum {string} */
-    EmailReturnTo: "/imports" | "/setup";
-    /** @enum {string} */
-    EmailConnectError:
-      | "access_denied"
-      | "invalid_state"
-      | "exchange_failed"
-      | "scope_missing"
-      | "already_connected"
-      | "no_household"
-      | "unavailable";
-    StartEmailConnectionBody: {
-      returnTo: components["schemas"]["EmailReturnTo"];
-    };
-    EmailAuthUrl: {
-      /** Format: uri */
-      authUrl: string;
-    };
-    /** @enum {string} */
-    EmailConnectionStatus: "connected" | "paused" | "error";
-    EmailConnection: {
-      /** Format: uuid */
-      id: string;
-      provider: components["schemas"]["EmailProviderId"];
-      /** Format: uuid */
-      ownerUserId: string;
-      maskedAddress: string;
-      status: components["schemas"]["EmailConnectionStatus"];
-      lastCheckedAt: string | null;
-      backfillMonths: number;
-      matchedCount: number;
-      usedCount: number;
-    };
-    EmailConnectionList: {
-      data: components["schemas"]["EmailConnection"][];
-      nextCursor: string | null;
-    };
   };
   responses: never;
   parameters: never;

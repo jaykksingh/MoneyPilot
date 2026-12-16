@@ -4,7 +4,7 @@
 // A client component because the @mp/ui barrel is (its stateful parts have no "use client" boundary);
 // it still renders fully on the server, and its only live parts are the count-up, header and pricing.
 import { Avatar, StatusChip, VisuallyHidden } from "@mp/ui";
-import { ArrowRight, BarChart3, Check, Lock, Mail, ShieldCheck } from "lucide-react";
+import { ArrowRight, BarChart3, Check, FileText, Lock, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { CompassMark } from "../components/CompassMark";
@@ -134,8 +134,8 @@ function Hero() {
               Never moves money
             </li>
             <li className={styles.trustItem}>
-              <Mail size={16} strokeWidth={1.8} className={styles.trustIcon} aria-hidden="true" />
-              Read-only email
+              <FileText size={16} strokeWidth={1.8} className={styles.trustIcon} aria-hidden="true" />
+              Statements stay yours
             </li>
             <li className={styles.trustItem}>
               <Lock size={16} strokeWidth={1.8} className={styles.trustIcon} aria-hidden="true" />
@@ -297,7 +297,7 @@ function HowItWorks() {
             Less typing. More deciding.
           </h2>
           <p className={styles.sectionLead}>
-            MoneyPilot reads the bills that already land in your inbox. You review what it found, and the plan
+            MoneyPilot reads the bank statements you already download. You review what it found, and the plan
             builds itself.
           </p>
         </div>
@@ -338,20 +338,20 @@ function HowItWorks() {
                   <span className={cx(styles.tick, styles.pop)}>
                     <Check size={10} strokeWidth={3} />
                   </span>
-                  Gmail or Outlook, read-only
+                  CSV from any bank
                 </span>
                 <span className={styles.tickRow}>
                   <span className={cx(styles.tick, styles.pop)} style={vars({ "--step": 3 })}>
                     <Check size={10} strokeWidth={3} />
                   </span>
-                  Forwarding address or CSV import
+                  Repeating bills found for you
                 </span>
               </div>
               <div className={styles.cardText}>
                 <h3 className={styles.cardTitle}>Bring in your bills</h3>
                 <p className={styles.cardBody}>
-                  Connect an inbox, forward bills to your household address, or import a CSV. Nothing is added
-                  until you confirm it.
+                  Import a CSV statement and MoneyPilot finds the bills that repeat. Nothing is added until
+                  you confirm it.
                 </p>
               </div>
             </li>
@@ -389,9 +389,9 @@ const PRIVACY = [
     body: "No payments and no transfers. When a bill is paid, you mark it as paid.",
   },
   {
-    icon: Mail,
-    title: "Read-only email",
-    body: "It reads bills and renewals and never sends mail. Email bodies are not stored.",
+    icon: FileText,
+    title: "Statements stay yours",
+    body: "It reads the CSV you choose to import and keeps only the repeating items. The file is not stored.",
   },
   {
     icon: Lock,
@@ -400,8 +400,8 @@ const PRIVACY = [
   },
   {
     icon: BarChart3,
-    title: "Rules calculate, AI explains",
-    body: "Every amount comes from fixed rules. AI only describes the result and shows its sources.",
+    title: "Rules calculate, and show their work",
+    body: "Every amount comes from fixed rules, and every result shows the lines it was added up from.",
   },
 ] as const;
 

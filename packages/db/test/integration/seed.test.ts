@@ -33,7 +33,6 @@ describe("planFixtureSeed", () => {
       name: "Rivera household",
       plan: "family_plus",
       cushionCents: 50000,
-      forwardingToken: "rivera-7k2",
       timezone: "America/New_York",
     });
     expect(plan.creator).toEqual({
@@ -66,11 +65,8 @@ describe("seedFixture (as mp_api, plan via mp_worker)", () => {
 
   const snapshot = (userId: string) =>
     api.withHouseholdTx({ userId }, async (tx) => ({
-      households: (
-        await tx.execute(
-          sql`select id, name, timezone, plan, cushion_cents, forwarding_token from households`,
-        )
-      ).rows,
+      households: (await tx.execute(sql`select id, name, timezone, plan, cushion_cents from households`))
+        .rows,
       members: (
         await tx.execute(sql`select u.first_name, u.email, m.color_role, m.is_creator from household_members m
           join users u on u.id = m.user_id where m.left_at is null order by m.color_role`)
@@ -93,7 +89,6 @@ describe("seedFixture (as mp_api, plan via mp_worker)", () => {
         timezone: "America/New_York",
         plan: "family_plus",
         cushion_cents: "50000",
-        forwarding_token: "rivera-7k2",
       },
     ]);
     expect(sam.members).toEqual([

@@ -1,4 +1,4 @@
-/* Email & imports layout, DESIGN_SPEC §5.1. Components come from @mp/ui; this only places them. */
+/* Imports layout, DESIGN_SPEC §5.1. Components come from @mp/ui; this only places them. */
 
 .body {
   display: flex;

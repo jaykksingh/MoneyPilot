@@ -76,7 +76,7 @@ export function Loading({ label, children, delayMs = 300, className }: LoadingPr
 }
 
 export interface ErrorBannerProps {
-  /** What failed: "We couldn’t reach Gmail." */
+  /** What failed: "We couldn’t read that file." */
   title: string;
   /** What still works: "Your plan still shows what we found earlier." */
   children?: ReactNode;
@@ -117,7 +117,7 @@ export interface StatusBannerProps {
   className?: string;
 }
 
-/** A brand.soft banner with a check icon and role="status" (review queue, AI result). */
+/** A brand.soft banner with a check icon and role="status" (review queue, saved changes). */
 export function StatusBanner({ children, action, className }: StatusBannerProps) {
   return (
     <div role="status" className={cx(styles.status, className)}>

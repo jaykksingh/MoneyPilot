@@ -34,7 +34,7 @@ interface FixtureItem {
   previousAmountCents?: number;
   priceChangedOn?: string;
   markedPossiblyUnused?: boolean;
-  /** `csv`, `email`, or `email+csv`. */
+  /** Where the item was found: `csv`. */
   source?: string;
   subcategory?: string;
 }
@@ -243,7 +243,7 @@ const KINDS: readonly ItemKind[] = [
   "other",
 ];
 
-/** `email+csv` → `["email", "csv"]`. */
+/** `csv` → `["csv"]`; a `+` joins several sources. */
 function parseSources(source: string | undefined): ItemSource[] {
   return source === undefined ? [] : source.split("+").map((s) => s as ItemSource);
 }

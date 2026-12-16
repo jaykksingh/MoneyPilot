@@ -166,15 +166,14 @@ export interface QueueRow {
 
 /**
  * The only writer of CSV review rows (WP-14: only the worker inserts queue rows). Every column of `fields` is
- * written; `message_meta` is null (a CSV has no sender or subject); the row is always queued.
+ * written; the row is always queued.
  */
 export async function insertQueueRow(tx: Tx, row: QueueRow): Promise<void> {
   await tx.execute(sql`insert into extracted_items
-      (household_id, source, import_id, extractor_version, model_id, fields, evidence, checks, message_meta,
-       match_item_id, match_type, state)
-    values (${row.householdId}, 'csv', ${row.importId}, 'csv.v1', null, ${JSON.stringify(row.fields)}::jsonb,
-      ${JSON.stringify(row.evidence)}::jsonb, ${JSON.stringify(row.checks)}::jsonb, null,
-      ${row.matchItemId}, ${row.matchType}, 'queued')`);
+      (household_id, source, import_id, extractor_version, fields, evidence, checks, match_item_id, match_type, state)
+    values (${row.householdId}, 'csv', ${row.importId}, 'csv.v1', ${JSON.stringify(row.fields)}::jsonb,
+      ${JSON.stringify(row.evidence)}::jsonb, ${JSON.stringify(row.checks)}::jsonb, ${row.matchItemId},
+      ${row.matchType}, 'queued')`);
 }
 
 export async function markDone(

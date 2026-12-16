@@ -11,14 +11,11 @@ import {
   AutomationStats,
   EditReviewItem,
   HouseholdParams,
-  PutSenderRule,
   ReviewDecision,
   ReviewItem,
   ReviewItemPage,
   ReviewItemParams,
   ReviewListQuery,
-  SenderRule,
-  SenderRuleList,
 } from "@mp/contracts";
 import { dbContext, requireUserId } from "../../plugins/request-context";
 import * as service from "./service";
@@ -134,36 +131,6 @@ export function reviewRoutes(deps: () => ReviewDeps): FastifyPluginAsyncZod {
         config: { idempotency: "optional" },
       },
       async (request) => service.undo(deps(), actor(request), request.params.id),
-    );
-
-    // Household watch/ignore rules. The global seed list is read-only and not part of this resource.
-    scope.get(
-      "/households/:hid/sender-rules",
-      {
-        schema: {
-          summary: "The household's watch and ignore sender rules",
-          params: HouseholdParams,
-          response: { 200: SenderRuleList },
-        },
-      },
-      async (request) => service.listSenderRules(deps(), actor(request)),
-    );
-
-    scope.post(
-      "/households/:hid/sender-rules",
-      {
-        schema: {
-          summary: "Watch or ignore a sender domain (changes the rule when the domain already has one)",
-          params: HouseholdParams,
-          body: PutSenderRule,
-          response: { 200: SenderRule, 201: SenderRule },
-        },
-        config: { idempotency: "required" },
-      },
-      async (request, reply) => {
-        const { rule, created } = await service.putSenderRule(deps(), actor(request), request.body);
-        return reply.code(created ? 201 : 200).send(rule);
-      },
     );
   };
 }

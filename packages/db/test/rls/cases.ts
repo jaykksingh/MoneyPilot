@@ -97,13 +97,13 @@ export const householdTableCases: readonly HouseholdTableCase[] = [
     update: (t) =>
       sql`update calc_snapshots set result = '{"tampered":true}'::jsonb where household_id = ${t.householdId}`,
   },
-  // ===== WP-14: review queue, applied changes, sender rules =====
+  // ===== WP-14: review queue, applied changes =====
   {
     table: "extracted_items",
     insert: (
       t,
     ) => sql`insert into extracted_items (household_id, source, extractor_version, fields, evidence, checks, match_type)
-      values (${t.householdId}, 'email', 'probe', '{}', '[]', '{}', 'new')`,
+      values (${t.householdId}, 'csv', 'probe', '{}', '[]', '{}', 'new')`,
     update: (t) => sql`update extracted_items set state = 'ignored' where household_id = ${t.householdId}`,
   },
   {
@@ -113,12 +113,6 @@ export const householdTableCases: readonly HouseholdTableCase[] = [
     ) => sql`insert into applied_changes (household_id, origin, entity_type, entity_id, after, applied_by)
       values (${t.householdId}, 'user', 'item', ${randomUUID()}, '{}', ${t.actorUserId})`,
     update: (t) => sql`update applied_changes set undone_at = now() where household_id = ${t.householdId}`,
-  },
-  {
-    table: "sender_rules",
-    insert: (t) => sql`insert into sender_rules (household_id, domain, rule)
-      values (${t.householdId}, 'attacker.example', 'ignore')`,
-    update: (t) => sql`update sender_rules set rule = 'watch' where household_id = ${t.householdId}`,
   },
   // ===== WP-13: goal events, proposals, tasks =====
   {
@@ -204,28 +198,5 @@ export const householdTableCases: readonly HouseholdTableCase[] = [
       values (${t.householdId}, ${randomUUID()}, 'email', 'sent')`,
     update: (t) =>
       sql`update notification_deliveries set status = 'failed' where household_id = ${t.householdId}`,
-  },
-  // ===== WP-21: email connections and message metadata =====
-  {
-    table: "email_connections",
-    insert: (t) => sql`insert into email_connections
-        (household_id, user_id, provider, address_masked, address_hash, scopes, token_ciphertext, token_dek_wrapped, token_key_id)
-      values (${t.householdId}, ${t.actorUserId ?? t.someUserId}, 'gmail', 'att•••@gmail.com', ${randomBytes(32)},
-        array['x'], ${randomBytes(8)}, ${randomBytes(8)}, 'local:probe')`,
-    update: (t) => sql`update email_connections set status = 'paused' where household_id = ${t.householdId}`,
-  },
-  {
-    table: "email_messages",
-    insert: (t) => sql`insert into email_messages
-        (household_id, channel, provider_message_id, received_at, from_domain, stage)
-      values (${t.householdId}, 'gmail', ${`probe-${randomUUID()}`}, now(), 'probe.example', 'discovered')`,
-    update: (t) => sql`update email_messages set stage = 'failed' where household_id = ${t.householdId}`,
-  },
-  // ===== WP-22: email pipeline =====
-  {
-    table: "ai_runs",
-    insert: (t) => sql`insert into ai_runs (household_id, purpose, model_id, prompt_version, status)
-      values (${t.householdId}, 'extract', 'probe-model', 'extract.v0', 'ok')`,
-    update: (t) => sql`update ai_runs set status = 'error' where household_id = ${t.householdId}`,
   },
 ];

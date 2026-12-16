@@ -1,4 +1,4 @@
-// Maps the review contracts to what the Email & imports screen shows. Pure functions: every amount
+// Maps the review contracts to what the Imports screen shows. Pure functions: every amount
 // is formatted by @mp/format from cents the API sent, and every date is a PlainDate string.
 import { maskLast4, money } from "@mp/format";
 import type { ExtractedField, ReviewTag } from "@mp/ui";
@@ -31,7 +31,7 @@ const DOC_NOUN: Record<ExtractedFields["docType"], string> = {
   receipt: "receipt",
   enrollment_deadline: "enrollment",
   payment_confirmation: "payment",
-  irrelevant: "email",
+  irrelevant: "line",
 };
 
 /**
@@ -84,7 +84,7 @@ function perPeriod(cents: number, frequency: ExtractedFields["frequency"]): stri
   return frequency && frequency !== "one_time" ? `${text} / ${PER[frequency]}` : text;
 }
 
-/** The extracted-fields grid (§4 review queue item): only what the email actually said. */
+/** The extracted-fields grid (§4 review queue item): only what the statement actually said. */
 export function reviewFields(f: ExtractedFields): ExtractedField[] {
   const out: ExtractedField[] = [];
   const renewal = f.docType === "renewal_notice";
@@ -132,7 +132,7 @@ export function decisionMessage(
   kind: "confirm" | "edit" | "ignore",
   previousSafeCents: number | null = null,
 ): string {
-  if (kind === "ignore" || !decision.appliedChange) return "Ignored. We won’t suggest this email again.";
+  if (kind === "ignore" || !decision.appliedChange) return "Ignored. We won’t suggest this line again.";
   const change = decision.appliedChange;
   const name = change.entityName ?? "Item";
   const amount = typeof change.after.amountCents === "number" ? change.after.amountCents : null;
@@ -175,7 +175,7 @@ export function appliedRow(change: AppliedChange, today: string, timeZone: strin
   if (after !== null && before !== null && before !== after) {
     return {
       title: `${name}, ${money(before, { mode: "detail" })} → ${money(after, { mode: "detail" })}`,
-      detail: `Price change in an email · flagged for review · ${when}`,
+      detail: `Price change on a statement · flagged for review · ${when}`,
     };
   }
   const amountText = after === null ? "" : `, ${money(after, { mode: "detail" })}`;

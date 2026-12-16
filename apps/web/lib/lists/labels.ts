@@ -62,13 +62,11 @@ export function cadenceWords(schedule: Schedule): string {
   return "monthly";
 }
 
-type Source = "manual" | "csv" | "email" | "bank";
+type Source = "manual" | "csv" | "bank";
 
-/** "Email", "Bank CSV", "Email + CSV", "Added by hand". */
+/** "Bank CSV", "Bank", "Added by hand". */
 export function sourceLabel(sources: readonly Source[]): string {
   const has = (s: Source) => sources.includes(s);
-  if (has("email") && has("csv")) return "Email + CSV";
-  if (has("email")) return "Email";
   if (has("csv")) return "Bank CSV";
   if (has("bank")) return "Bank";
   return "Added by hand";
