@@ -54,6 +54,14 @@
   gap: var(--mp-space-1);
 }
 
+/* Not-found and error pages (StatusPage): a button and a link side by side, wrapping on a phone. */
+.statusActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mp-space-4);
+}
+
 .divider {
   display: flex;
   align-items: center;

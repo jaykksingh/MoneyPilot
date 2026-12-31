@@ -79,7 +79,8 @@ async function controls(page: Page) {
     "button:not([role=switch])",
     "a[href]",
     "select",
-    "input:not([type=checkbox]):not([type=radio]):not([type=hidden])",
+    // The CSV file input is visually hidden and never tapped: the upload box's button opens it, and is measured.
+    "input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file])",
     "label:has(input[type=checkbox])",
   ].join(", ");
   return boxes(page.locator(selector));

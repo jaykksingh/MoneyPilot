@@ -371,7 +371,8 @@ function HowItWorks() {
               <div className={styles.cardText}>
                 <h3 className={styles.cardTitle}>Decide together</h3>
                 <p className={styles.cardBody}>
-                  See this week’s decisions, ask MoneyPilot why, and mark bills as paid once they’re paid.
+                  See this week’s decisions, check the math behind each one, and mark bills as paid once
+                  they’re paid.
                 </p>
               </div>
             </li>

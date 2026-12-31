@@ -2,7 +2,6 @@
 
 import { money } from "@mp/format";
 import { Button, Card, ErrorBanner, Loading, SelectField, Skeleton, StatusBanner, TextField } from "@mp/ui";
-import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useSummary } from "../../../../lib/api/hooks";
@@ -163,9 +162,8 @@ export function HouseholdCard() {
                 ? ` · billed ${billing.data.interval === "month" ? "monthly" : "yearly"}`
                 : ""}
             </span>
-            <Link href="/settings/billing" className={styles.link}>
-              Billing
-            </Link>
+            {/* DESIGN_SPEC §5.1 puts a "Billing" link here. It comes back with the billing screen: until then
+                it would lead to a page that doesn't exist. */}
           </div>
           {billing.data?.currentPeriodEnd && (
             <span className={styles.hint}>{`${billing.data.cancelAtPeriodEnd ? "Ends" : "Renews"} ${shortDate(

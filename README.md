@@ -25,7 +25,16 @@ Every number on screen comes from a deterministic planning engine ([`packages/en
 
 Early development; not open to users. The project runs on synthetic households only: the golden Rivera household and a generated Sharma household. There are no real users and no real user data.
 
-Built so far: the planning engine, database, API, web UI, CSV import with a review queue, reminders and a billing adapter. Email capture was removed (see ADR-023 in [`docs/architecture/DECISIONS.md`](docs/architecture/DECISIONS.md)). Still to do: privacy operations (export, delete, retention) and production hardening. Planned later: realtime updates, a React Native mobile app, and bank connections through Plaid.
+Built so far: the planning engine, database, API, CSV import with a review queue, reminders, most web screens, and a billing adapter with a test provider only. Email capture was removed (see ADR-023 in [`docs/architecture/DECISIONS.md`](docs/architecture/DECISIONS.md)).
+
+Still to do:
+
+- **Web flows:** adding and editing bills, income and renewals by hand; approving or rejecting a partner’s change; the notifications list; reminder settings; the billing screen.
+- **Privacy operations:** data export, household and account deletion, sharing settings, the activity log, and retention. The Members & privacy screen shows these, but the API behind them is not built, so they work only in mock mode.
+- **Production hardening:** a database-backed store for repeated requests, daily rate caps, tracing and error reporting, and an end-to-end test against the real stack.
+- **Deployment:** nothing is deployed. There are no container images and no deploy pipeline, and no real billing provider is chosen.
+
+Planned later: realtime updates, a React Native mobile app, and bank connections through Plaid.
 
 ## Tech stack
 

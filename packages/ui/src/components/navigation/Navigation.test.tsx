@@ -19,10 +19,10 @@ describe("SidebarNav", () => {
     render(<SidebarNav groups={groups} />);
     const nav = screen.getByRole("navigation", { name: "Main" });
     const links = within(nav).getAllByRole("link");
-    expect(links).toHaveLength(9);
+    expect(links).toHaveLength(8);
     const active = within(nav).getByRole("link", { current: "page" });
     expect(active.getAttribute("href")).toBe("/imports");
-    expect(active.textContent).toBe("Email & imports44 to review");
+    expect(active.textContent).toBe("Imports44 to review");
   });
 
   it("names a labelled group's list", () => {
@@ -43,7 +43,7 @@ describe("SidebarNav", () => {
       <a data-custom="" {...props} />
     );
     const { container } = render(<SidebarNav groups={groups} linkComponent={Custom} />);
-    expect(container.querySelectorAll("[data-custom]")).toHaveLength(9);
+    expect(container.querySelectorAll("[data-custom]")).toHaveLength(8);
   });
 
   it("has no axe violations", async () => {
@@ -53,11 +53,13 @@ describe("SidebarNav", () => {
 });
 
 describe("TabBar", () => {
-  it("has five tabs in spec order", async () => {
-    const { container } = render(<TabBar items={TABS.map((t) => ({ ...t, current: t.href === "/ask" }))} />);
+  it("has four tabs in spec order", async () => {
+    const { container } = render(
+      <TabBar items={TABS.map((t) => ({ ...t, current: t.href === "/renewals" }))} />,
+    );
     const links = screen.getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["Today", "Calendar", "Ask", "Renewals", "Household"]);
-    expect(screen.getByRole("link", { current: "page" }).textContent).toBe("Ask");
+    expect(links.map((l) => l.textContent)).toEqual(["Today", "Calendar", "Renewals", "Household"]);
+    expect(screen.getByRole("link", { current: "page" }).textContent).toBe("Renewals");
     await expectNoAxeViolations(container);
   });
 });

@@ -7,13 +7,12 @@ import {
   Compass,
   LayoutGrid,
   Lock,
-  Mail,
   Menu,
-  MessageCircle,
   Repeat,
   ShieldCheck,
   SquareCheck,
   Target,
+  Upload,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -53,11 +52,10 @@ function groups(pathname: string, tasksDue: number, reviewQueue: number): NavGro
           count: tasksDue,
           countLabel: `${tasksDue} due this week`,
         },
-        { href: "/ask", label: "Ask MoneyPilot", icon: MessageCircle, current: current("/ask") },
         {
           href: "/imports",
           label: "Imports",
-          icon: Mail,
+          icon: Upload,
           current: current("/imports"),
           count: reviewQueue,
           countLabel: `${reviewQueue} to review`,

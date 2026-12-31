@@ -87,7 +87,7 @@ export function SidebarNav({
 }
 
 export interface TabBarProps {
-  /** Five tabs in this order: Today, Calendar, Ask, Renewals, Household (§3.2). */
+  /** Four tabs in this order: Today, Calendar, Renewals, Household (§3.2). */
   items: readonly NavItem[];
   label?: string;
   linkComponent?: LinkComponent;

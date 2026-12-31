@@ -6,12 +6,11 @@ import {
   House,
   LayoutGrid,
   Lock,
-  Mail,
-  MessageCircle,
   Repeat,
   ShieldCheck,
   SquareCheck,
   Target,
+  Upload,
 } from "lucide-react";
 import type { NavGroup, NavItem } from "../navigation/Navigation";
 
@@ -24,8 +23,7 @@ export const SIDEBAR_GROUPS: readonly NavGroup[] = [
       { href: "/renewals", label: "Subscriptions & renewals", icon: ShieldCheck },
       { href: "/goals", label: "Goals & planned", icon: Target },
       { href: "/tasks", label: "Tasks", icon: SquareCheck },
-      { href: "/ask", label: "Ask MoneyPilot", icon: MessageCircle },
-      { href: "/imports", label: "Email & imports", icon: Mail },
+      { href: "/imports", label: "Imports", icon: Upload },
     ],
   },
   {
@@ -34,11 +32,10 @@ export const SIDEBAR_GROUPS: readonly NavGroup[] = [
   },
 ];
 
-/** Mobile tabs, in order: Today (compass), Calendar, Ask, Renewals, Household (§3.2). */
+/** Mobile tabs, in order: Today (compass), Calendar, Renewals, Household (§3.2). */
 export const TABS: readonly NavItem[] = [
   { href: "/", label: "Today", icon: Compass },
   { href: "/calendar", label: "Calendar", icon: Calendar },
-  { href: "/ask", label: "Ask", icon: MessageCircle },
   { href: "/renewals", label: "Renewals", icon: ShieldCheck },
   { href: "/settings/household", label: "Household", icon: House },
 ];

@@ -1,10 +1,10 @@
-// Envelope encryption ports (BACKEND_PLAN §10, ADR-009). A data key per connection is wrapped by a master key:
+// Envelope encryption ports (BACKEND_PLAN §10, §7.12; ADR-020). A data key per connection is wrapped by a master key:
 // KMS in AWS, a local key in development and tests. The wrapped key and the ciphertext are stored next to
 // each other; only the worker may unwrap.
 
 /** Authenticated context bound into the ciphertext (KMS encryption context / AES-GCM AAD). */
 export interface TokenContext {
-  /** `email_connections.id`, created by the API before it seals the token. */
+  /** The bank connection's row id (P1), created by the API before it seals the token. */
   connectionId: string;
 }
 
@@ -28,7 +28,7 @@ export interface KeyProvider extends DataKeyGenerator {
   decryptDataKey(wrapped: Uint8Array, keyId: string, context: TokenContext): Promise<Uint8Array>;
 }
 
-/** The three columns `email_connections` keeps. */
+/** The three columns a connection row keeps. */
 export interface SealedToken {
   ciphertext: Uint8Array;
   dekWrapped: Uint8Array;

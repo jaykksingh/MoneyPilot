@@ -22,8 +22,8 @@ export const WEBHOOKS_PREFIX = "/webhooks";
  * - PATCH: `requireIfMatch(request)` → `assertVersion(expected, current)` inside the transaction, update
  *   `where version = expected`, then `setVersionTag(reply, newVersion)`.
  * - Limits: the global 600/min applies by default. Auth-sensitive routes set
- *   `config: { rateLimitGroup: "authSensitive" }` and share one 20/min budget. Ask (30/day) and exports
- *   (3/day) count today's `ai_runs` / `data_requests` in their services (Q-031).
+ *   `config: { rateLimitGroup: "authSensitive" }` and share one 20/min budget. Exports (3/day) count
+ *   today's `data_requests` rows in the export service (Q-031).
  * - Errors: throw `AppError(code, status, detail)`; `detail` must not contain PII or amounts.
  * - Webhooks: module `prefix: WEBHOOKS_PREFIX`, `await scope.register(rawBody)`, every route
  *   `config: { rateLimit: false, idempotency: "off" }`; verify with `lib/webhooks` before anything else,

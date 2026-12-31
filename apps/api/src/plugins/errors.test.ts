@@ -27,7 +27,7 @@ const routes: FastifyPluginAsyncZod = async (scope) => {
   );
   scope.get("/things/:id", { schema: { params: z.object({ id: z.uuid() }) } }, async () => ({ ok: true }));
   scope.get("/app-error", async () => {
-    throw new AppError("entitlement_required", 403, "Ask needs MoneyPilot Plus.", {
+    throw new AppError("entitlement_required", 403, "Goals need MoneyPilot Plus.", {
       headers: { "x-upgrade": "plus" },
     });
   });
@@ -222,7 +222,7 @@ describe("problem details", () => {
     app = testServer(routes);
     const res = await app.inject({ url: "/v1/app-error" });
     const problem = expectProblem(res, 403, "entitlement_required");
-    expect(problem.detail).toBe("Ask needs MoneyPilot Plus.");
+    expect(problem.detail).toBe("Goals need MoneyPilot Plus.");
     expect(res.headers["x-upgrade"]).toBe("plus");
   });
 

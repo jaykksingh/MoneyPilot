@@ -18,7 +18,7 @@ import {
 } from "@mp/ui";
 import type { TableColumn } from "@mp/ui";
 import { money } from "@mp/format";
-import { Mail, Plus } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -331,11 +331,11 @@ export function RenewalsScreen() {
     <PageHeader
       overline="Everything that renews"
       title="Subscriptions & renewals"
-      subtitle="Insurance, subscriptions, memberships and registrations, found in your email and bank CSV."
+      subtitle="Insurance, subscriptions, memberships and registrations, found in your bank statements."
       actions={
         <>
-          <Button variant="secondary" inHeader icon={Mail} onClick={() => router.push("/imports")}>
-            Scan email now
+          <Button variant="secondary" inHeader icon={Upload} onClick={() => router.push("/imports")}>
+            Import a statement
           </Button>
           <Button icon={Plus} disabled title="Adding by hand arrives with the item forms (Q-164)">
             Add renewal
