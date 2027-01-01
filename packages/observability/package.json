@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Logger with redaction and OpenTelemetry setup.",
+  "description": "Logger with redaction. Tracing is not wired yet.",
   "exports": {
     ".": "./src/index.ts"
   },

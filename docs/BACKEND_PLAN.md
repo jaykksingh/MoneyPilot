@@ -21,12 +21,12 @@ If any assumption is wrong, see §17.
 | Language / runtime | TypeScript on Node.js 22 LTS. |
 | API | Fastify 5, Zod schemas, generated OpenAPI 3.1, and a typed client shared by web and mobile. |
 | Database | PostgreSQL 16 with **row-level security (RLS)** for household isolation. Drizzle ORM and SQL migrations. |
-| Detection | Sample statements in `design/fixtures/csv/` (`packages/detection/src/samples.test.ts`), Indian and US layouts, price-change and transfer cases | Vitest |
+| Detection | Written rules in `packages/detection`, tested on the sample statements in `design/fixtures/csv/` (Indian and US layouts, price-change and transfer cases). |
 | Jobs | **pg-boss** (a Postgres-backed queue with retries, cron and singleton keys). No Redis in the MVP. |
-| Auth | AWS Cognito with MFA behind an adapter (ADR-017). Our own `users` table keyed by the auth subject. |
+| Auth | Supabase Auth with TOTP MFA, reached only through our API, behind an adapter (ADR-020). Our own `users` table keyed by the auth subject. |
 | Planning math | `packages/engine`: pure, deterministic TypeScript, tested against the golden fixture. **Every number comes from the engine.** |
 | CSV import | Bank statements only. `packages/detection` reads the file (`parseCsv → suggestMapping → normalizeRows → detectRecurring`), and every finding waits in the review queue until a person confirms it. Categories come from written rules. Email capture and all model-based steps were removed (ADR-023). |
-| Hosting | AWS `us-east-1`: RDS, ECS Fargate, S3, KMS, SES, Secrets Manager. Web on Vercel. Infrastructure as code with AWS CDK (TypeScript). |
+| Hosting | Supabase for Postgres, Auth and Storage (ADR-020). Where the api, worker and web run is still open (ADR-012); the AWS layout in §2 and §4 is the proposal for it, and nothing is deployed yet. |
 | Not built | Moving money (FR-12), bank connections until P1 evidence (FR-08), email capture (removed, ADR-023). |
 
 **MVP backend scope** (Days 31–60): households and invites, items and schedules, occurrences, the planning engine and plan API, calendar, goals and proposals, tasks, renewals, reminders, CSV import with the review queue, privacy controls, audit log, and billing.
@@ -73,7 +73,7 @@ flowchart LR
     SES[SES<br/>send]
     SM[Secrets Manager]
   end
-  AUTH[AWS Cognito<br/>auth + MFA]
+  AUTH[Supabase Auth<br/>auth + MFA<br/>via our API only]
   PAY[Billing provider]
 
   W -->|JWT| API
@@ -86,7 +86,7 @@ flowchart LR
   WK --> KMS
   WK --> SES
   PAY -->|webhooks| API
-  AUTH -->|JWKS, user webhooks| API
+  AUTH -->|JWKS| API
 ```
 
 **Principles**
@@ -139,7 +139,7 @@ Dependency rules, enforced with a lint rule:
 | Jobs / cron | pg-boss | Transactional enqueue, retries, cron, singleton keys, no extra infra | SQS + EventBridge when scale demands |
 | Dates | `@js-temporal/polyfill` (`PlainDate`, `ZonedDateTime`) | Date-only bill logic without timezone bugs | date-fns-tz |
 | Recurrence | RFC 5545 RRULE via the `rrule` library | Standard; covers all our schedules | Custom schedule JSON |
-| Auth | AWS Cognito (TOTP MFA, passkeys, Google federation); Amplify Auth on web and bare React Native; `aws-jwt-verify` in the API (ADR-017) | Same cloud as hosting, works without Expo, cheap at scale | Auth0 (react-native-auth0), Clerk |
+| Auth | Supabase Auth (email + password, Sign in with Google, TOTP MFA), called only by the API; access tokens verified with Supabase’s JWKS (ADR-020) | The product runs end to end before any AWS account exists; clients never hold provider keys | AWS Cognito (ADR-017, parked), Auth0, Clerk |
 | Files | S3 + SSE-KMS, presigned uploads | Standard, cheap, encrypted | — |
 | Notification email | Amazon SES (reminders, invites and sign-in codes, with configuration sets for events) | Cheap; delivery events via SNS | Postmark |
 | Push (later) | Firebase Cloud Messaging via `@react-native-firebase/messaging` (FCM for Android, APNs through FCM for iOS) | No Expo dependency | Direct APNs + FCM from the worker, OneSignal |
@@ -190,7 +190,7 @@ create extension if not exists citext;
 -- ===== Identity & households =====
 create table users (
   id            uuid primary key default gen_random_uuid(),
-  auth_subject  text not null unique,              -- Cognito `sub`
+  auth_subject  text not null unique,              -- the auth provider’s user id (Supabase `sub`)
   email         citext not null unique,
   first_name    text not null,
   last_name     text,
@@ -635,7 +635,7 @@ Extra rules:
 
 ## 6. Authentication, households and permissions
 
-> **Superseded by ADR-020 (Supabase Auth through the API).** The Cognito, Amplify and `aws-jwt-verify` text elsewhere in this plan describes ADR-017, which ADR-020 replaces. This section is current.
+> **ADR-020 (Supabase Auth through the API) replaced ADR-017 (Cognito).** This section is current.
 
 **Sign-up and sign-in:**
 1. Supabase Auth handles email + password, Sign in with Google and TOTP MFA (ADR-020). Web and mobile never call Supabase: they call our API's `/v1/auth/*` routes (sign-up, confirm email, sign-in, refresh, sign-out, password reset, MFA enrol/challenge/verify, Google start/callback). The API talks to Supabase Auth (GoTrue REST) server-side; the publishable and secret keys exist only in the API environment.
@@ -1041,7 +1041,7 @@ Every job handler:
 | Cross-household data access | Forced RLS on every table; per-request `SET LOCAL app.user_id`; CI cross-tenant tests; no service role in the API |
 | Stolen bank-connection tokens (P1) | KMS envelope encryption (a data key per connection, wrapped by a CMK); decrypt only in the worker; column grants; KMS key policy limited to the worker task role; CloudTrail alerts on unusual `Decrypt` volume |
 | Forged webhooks | Signature/OIDC verification; idempotency; re-read the source of truth |
-| Account takeover | Cognito MFA; step-up for export and delete; new-device sign-in email; session revocation on password change |
+| Account takeover | TOTP MFA (Supabase Auth); step-up for export and delete; new-device sign-in email; session revocation on password change |
 | Malicious CSV / file upload | Size and type limits; parse in the worker only; statement files are untrusted input (HARD_RULES 9); formula-injection-safe export (prefix `=+-@` cells with `'`) |
 | Data leaks in logs | pino redaction of tokens, email addresses, amounts and descriptions; no request bodies logged; Sentry `beforeSend` scrubbing |
 | Insider / support access | No standing production DB access; break-glass role with MFA, time-boxed and audited; support sees only what the user shares |
@@ -1078,7 +1078,7 @@ Every job handler:
 | `GET /plan` latency | p95 < 300 ms |
 | Reminder on-time delivery | 99% sent within 10 min of `send_at`; alert on queue lag > 10 min |
 | Reminder duplicates | 0 (unique key) |
-| Detection | Sample statements in `design/fixtures/csv/` (`packages/detection/src/samples.test.ts`), Indian and US layouts, price-change and transfer cases | Vitest |
+| Detection | Every sample statement in `design/fixtures/csv/` passes (`packages/detection/src/samples.test.ts`) |
 | Jobs | Dead-letter count > 0 → page |
 
 - **Product metrics** (PostHog; no amounts, merchants or names in events): activation (both partners joined, ≥ 5 items, overview confirmed within 7 days), payday-habit opens, share of items found from statements, paid conversion, 30-day retention.
@@ -1133,7 +1133,7 @@ Delivery is by work packages on synthetic data. Each package has owned paths and
 ## 17. Decisions needed from you
 
 1. **Hosting:** AWS as planned (stronger security story, KMS), or a leaner start on a managed Postgres (Neon or Supabase) + Render/Fly, then migrating? ADR-020 chose Supabase for now.
-2. **Auth provider:** decided: AWS Cognito (ADR-017, owner, 2026-10-28).
+2. **Auth provider:** decided: Supabase Auth through our API (ADR-020, owner, 2026-11-09). It replaces AWS Cognito (ADR-017).
 3. **Billing provider** for an India-based company: a merchant of record (Paddle or Lemon Squeezy) vs a Stripe account through an eligible entity.
 4. Removed (ADR-023).
 5. **Free vs Plus:** whether partner sharing is free (affects activation) or Plus (affects conversion).

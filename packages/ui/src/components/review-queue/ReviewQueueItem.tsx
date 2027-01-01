@@ -1,8 +1,8 @@
-// Review queue item, DESIGN_SPEC §4 (Email & imports). Partners see extracted fields only,
-// never the email itself (§6 rule 14).
+// Review queue item, DESIGN_SPEC §4 (Imports). Partners see the found fields only,
+// never the statement file itself (§6 rule 14).
 import type { MoneyMode, PlainDateLike } from "@mp/format";
 import { date, money } from "@mp/format";
-import { Mail } from "lucide-react";
+import { Upload } from "lucide-react";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import { Button } from "../button/Button";
@@ -81,7 +81,7 @@ export function ReviewQueueItem({
     <article aria-labelledby={titleId} className={cx(styles.item, className)}>
       <div className={styles.header}>
         <span className={styles.iconTile} aria-hidden="true">
-          <Icon icon={Mail} size={18} />
+          <Icon icon={Upload} size={18} />
         </span>
         <div className={styles.headText}>
           <div className={styles.titleRow}>

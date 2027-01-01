@@ -15,7 +15,7 @@ export function Promises() {
       <ul className={styles.promisesList}>
         <li>We never sell or share your household’s data.</li>
         <li>MoneyPilot never moves money or pays bills.</li>
-        <li>Email access is read-only, and we don’t store the emails.</li>
+        <li>Statement files are deleted after they’re read. Only the rows are kept.</li>
         <li>Data is encrypted in transit and at rest.</li>
         <li>Export or delete everything at any time.</li>
       </ul>

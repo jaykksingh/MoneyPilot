@@ -2,7 +2,7 @@
 // activity chips floating around it. It is a picture, so it is hidden from assistive tech and a
 // visually hidden sentence says what it shows. Nothing in it is a control.
 import { Avatar, StatusChip, VisuallyHidden } from "@mp/ui";
-import { Check, Mail, TriangleAlert } from "lucide-react";
+import { Check, TriangleAlert, Upload } from "lucide-react";
 import type { CSSProperties } from "react";
 import { cx } from "../components/cx";
 import { CountUpMoney } from "./CountUpMoney";
@@ -89,7 +89,7 @@ export function ProductPreview() {
         <div className={cx(styles.chip, styles.chipTopRight, styles.in)} style={step(22)}>
           <div className={cx(styles.chipBody, styles.float)} style={step(0)}>
             <span className={styles.chipIcon}>
-              <Mail size={16} strokeWidth={1.8} />
+              <Upload size={16} strokeWidth={1.8} />
             </span>
             <span className={styles.chipText}>
               <span className={styles.chipMeta}>Found in Sam’s statement</span>

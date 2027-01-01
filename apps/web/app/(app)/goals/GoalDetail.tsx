@@ -2,7 +2,6 @@
 
 import { money } from "@mp/format";
 import { Button, Stepper, StatusBanner } from "@mp/ui";
-import Link from "next/link";
 import { shortDate } from "../../../lib/format/dates";
 import { useGoalOptions, useGoalPreview, usePatchGoal } from "../../../lib/lists/hooks";
 import type { Goal, GoalPreview, Proposal } from "../../../lib/lists/hooks";
@@ -122,9 +121,6 @@ export function GoalDetail({
         >
           {`Ask ${partnerName} to approve`}
         </Button>
-        <Link href="/ask" className={styles.linkButton}>
-          Ask MoneyPilot
-        </Link>
       </div>
       <p className={lists.footer}>
         Changes take effect after both partners approve. Calculated by MoneyPilot’s planning rules: one

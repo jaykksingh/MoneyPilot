@@ -79,31 +79,6 @@
   color: var(--mp-attention-text);
 }
 
-.linkButton {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--mp-button-height-web);
-  box-sizing: border-box;
-  padding: 0 var(--mp-space-4);
-  border: 1px solid var(--mp-border-strong);
-  border-radius: var(--mp-radius-md);
-  background: var(--mp-bg-surface);
-  color: var(--mp-text-primary);
-  font: var(--mp-type-body);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.linkButton:hover {
-  background: var(--mp-bg-subtle);
-}
-
-@media (pointer: coarse) {
-  .linkButton {
-    min-height: var(--mp-touch-target);
-  }
-}
-
 .newGoal {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));

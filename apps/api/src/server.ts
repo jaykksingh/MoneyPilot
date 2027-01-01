@@ -97,13 +97,13 @@ export function buildServer(options: ServerOptions = {}): ApiServer {
     ...(options.now ? { now: options.now } : {}),
   });
   void app.register(requestLogging);
-  // Every response says "do not sniff": the Graph validation handshake echoes a caller-supplied token as text/plain.
+  // Every response says "do not sniff", so a browser never guesses a type for a text or JSON answer.
   app.addHook("onSend", async (_request, reply) => {
     void reply.header("x-content-type-options", "nosniff");
   });
   void app.register(cors, {
-    // Credentialed requests from the one allowed web origin: the email OAuth start cookie (WP-21) and the httpOnly
-    // refresh cookie on /v1/auth (WP-33). Origins are an exact list, never reflected.
+    // Credentialed requests from the one allowed web origin: the httpOnly refresh cookie on /v1/auth (WP-33).
+    // Origins are an exact list, never reflected.
     credentials: true,
     origin: options.corsOrigins && options.corsOrigins.length > 0 ? [...options.corsOrigins] : false,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "KMS envelope encryption. Built in WP-21.",
+  "description": "KMS envelope encryption for bank-connection tokens (P1). Not wired into an app yet.",
   "exports": {
     ".": "./src/index.ts",
     "./encrypt": "./src/encrypt.ts"

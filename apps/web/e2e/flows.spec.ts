@@ -148,6 +148,31 @@ test.describe("Shell", () => {
     await expect(nav.getByRole("link", { name: /Tasks/ })).toContainText("3");
     await expect(nav.getByRole("link", { name: /Imports/ })).toContainText("4");
   });
+
+  test("every sidebar link leads to a screen that exists", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openApp(page, "/overview");
+    await waitForOverview(page);
+    const nav = page.getByRole("navigation", { name: "Main" });
+    const hrefs = await nav
+      .getByRole("link")
+      .evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""));
+    expect(hrefs.length).toBeGreaterThan(0);
+    for (const href of hrefs) {
+      const response = await page.request.get(href);
+      expect(response.status(), href).toBe(200);
+    }
+  });
+
+  test("an address that leads nowhere shows the not-found page, with a way back", async ({ page }) => {
+    const response = await page.goto("/ask");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "We couldn’t find that page" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Go to your overview" })).toHaveAttribute(
+      "href",
+      "/overview",
+    );
+  });
 });
 
 test.describe("Sign-in and bootstrap", () => {

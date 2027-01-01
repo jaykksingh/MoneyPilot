@@ -82,7 +82,7 @@
   flex: none;
 }
 
-/* Tab bar: 5 equal tabs, icon 22, label 11, min-height 48, top border. */
+/* Tab bar: 4 equal tabs, icon 22, label 11, min-height 48, top border. */
 .tabBar {
   box-sizing: border-box;
   padding-bottom: max(var(--mp-space-5_5), env(safe-area-inset-bottom));
@@ -92,7 +92,7 @@
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 0;
   padding: 0;
   list-style: none;

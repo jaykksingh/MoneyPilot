@@ -2,6 +2,7 @@
 // Inter 400/500/600 for text. Latin subsets of the variable fonts, SIL Open Font License. Serving
 // them from our own origin keeps Google out of the page's `font-src` and `style-src`.
 import localFont from "next/font/local";
+import type { CSSProperties } from "react";
 
 export const inter = localFont({
   src: "./fonts/inter-latin-variable.woff2",
@@ -16,3 +17,10 @@ export const manrope = localFont({
   display: "swap",
   fallback: ["Inter", "system-ui", "sans-serif"],
 });
+
+// The tokens name the families (`--mp-font-body`, `--mp-font-display`); next/font loads them under
+// generated names, so the variables are pointed at those on <html> (layout.tsx and global-error.tsx).
+export const fontVariables = {
+  "--mp-font-body": `${inter.style.fontFamily}, system-ui, sans-serif`,
+  "--mp-font-display": `${manrope.style.fontFamily}, ${inter.style.fontFamily}, system-ui, sans-serif`,
+} as CSSProperties;

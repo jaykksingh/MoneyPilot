@@ -1,25 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Landmark, Mail, PencilLine, Upload } from "lucide-react";
+import { Landmark, PencilLine, Upload } from "lucide-react";
 import { useState } from "react";
 import { StatusChip } from "../status-chip/StatusChip";
 import { RadioCardGroup } from "./RadioCard";
 import type { RadioCardOption } from "./RadioCard";
 
-type Method = "email" | "csv" | "manual" | "bank";
+type Method = "csv" | "manual" | "bank";
 
 const METHODS: ReadonlyArray<RadioCardOption<Method>> = [
-  {
-    value: "email",
-    title: "Connect your email",
-    description: "We read bills and renewals from the senders you choose.",
-    icon: Mail,
-    badge: <StatusChip variant="ok">Recommended</StatusChip>,
-  },
   {
     value: "csv",
     title: "Import a bank CSV",
     description: "Find what repeats in your statements.",
     icon: Upload,
+    badge: <StatusChip variant="ok">Recommended</StatusChip>,
   },
   {
     value: "manual",
@@ -57,7 +51,7 @@ function Demo({
 const meta = {
   title: "Components/RadioCard",
   component: Demo,
-  args: { initial: "email" },
+  args: { initial: "csv" },
 } satisfies Meta<typeof Demo>;
 
 export default meta;
@@ -65,8 +59,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Selected: Story = {};
 export const NoneSelected: Story = { args: { initial: null } };
-export const OtherSelected: Story = { args: { initial: "csv" } };
+export const OtherSelected: Story = { args: { initial: "manual" } };
 export const Grid: Story = { args: { initial: "manual", layout: "grid" } };
 
 /** Goal cards select with the border and tint alone. */
-export const WithoutIndicator: Story = { args: { initial: "email", layout: "grid", hideIndicator: true } };
+export const WithoutIndicator: Story = { args: { initial: "csv", layout: "grid", hideIndicator: true } };

@@ -31,7 +31,7 @@ const routes: FastifyPluginAsyncZod = async (scope) => {
 };
 
 describe("rate limits (BACKEND_PLAN §8.1)", () => {
-  it("platform presets match the spec; daily Ask/export caps live in their services (Q-031)", () => {
+  it("platform presets match the spec; the daily export cap lives in its service (Q-031)", () => {
     expect(RATE_LIMITS).toEqual({
       overall: { max: 600, timeWindow: "1 minute" },
       authSensitive: { max: 20, timeWindow: "1 minute" },

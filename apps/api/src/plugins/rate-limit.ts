@@ -1,9 +1,8 @@
 // Per-user rate limits (BACKEND_PLAN §8.1). 429 problem+json `rate_limited` with Retry-After.
 //
-// Per-minute limits live in memory per API instance (Q-031). The daily caps are NOT enforced here:
-// - Ask 30/day: TODO(WP-28) count today's `ai_runs` rows for the user in the Ask service.
+// Per-minute limits live in memory per API instance (Q-031). The daily cap is NOT enforced here:
 // - Exports 3/day: TODO(WP-24) count today's `data_requests` rows in the export service.
-// Those counts hold across instances and restarts, which an in-memory limiter cannot.
+// That count holds across instances and restarts, which an in-memory limiter cannot.
 import type { FastifyPluginAsync, FastifyRequest, onRequestHookHandler } from "fastify";
 import fp from "fastify-plugin";
 import rateLimit from "@fastify/rate-limit";
